@@ -486,7 +486,7 @@ test("omp rebuilds refs after stale live state before status compression", async
 
 test("system prompt sources compression rules from acp-kernel (no hardcoded drift, no markers)", () => {
   const { api, handlers } = captureApi();
-  createAcpExtension()(api as any);
+  createAcpExtension({ compress: { promptPack: "default" } })(api as any);
   const result = handlers.get("before_agent_start")![0]!({ systemPrompt: "" }, {});
   const sp = result.systemPrompt;
   // kernel constants inlined (regression guard against reverting to a hardcoded copy)
@@ -742,7 +742,7 @@ test("omp keeps compression active when persisted and provider tails diverge", a
 
 test("delegate:false omits the ACP_DELEGATE NOTIFICATIONS section from the system prompt", () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ delegate: false })(api as any);
+  createAcpExtension({ delegate: false, compress: { promptPack: "default" } })(api as any);
   const result = handlers.get("before_agent_start")![0]!({ systemPrompt: "" }, {});
   assert.ok(!result.systemPrompt.includes("ACP_DELEGATE NOTIFICATIONS"), "delegate section omitted when delegate:false");
   // Core ACP prompt is still present — only the delegate section is dropped.
@@ -751,7 +751,7 @@ test("delegate:false omits the ACP_DELEGATE NOTIFICATIONS section from the syste
 
 test("delegate:{enabled:false} omits the ACP_DELEGATE NOTIFICATIONS section from the system prompt", () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ delegate: { enabled: false } })(api as any);
+  createAcpExtension({ delegate: { enabled: false }, compress: { promptPack: "default" } })(api as any);
   const result = handlers.get("before_agent_start")![0]!({ systemPrompt: "" }, {});
   assert.ok(!result.systemPrompt.includes("ACP_DELEGATE NOTIFICATIONS"), "delegate section omitted when delegate:{enabled:false}");
   // Core ACP prompt is still present — only the delegate section is dropped.
@@ -966,7 +966,7 @@ test("#415: project-scope pi-subagents → acp_delegate stands down (tools, shor
       const { api, handlers } = captureApi();
       const shortcuts: string[] = [];
       (api as any).registerShortcut = (key: string) => { shortcuts.push(key); };
-      createAcpExtension()(api as any);
+      createAcpExtension({ compress: { promptPack: "default" } })(api as any);
 
       const notified: string[] = [];
       const ctx = piSessionCtx(fx.tmp, fx.cwd, {

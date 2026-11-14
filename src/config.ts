@@ -164,8 +164,8 @@ export interface CompressSettings {
    *  Merged field-wise (drop, threshold) across the three levels. */
   reasoning?: CompressReasoningConfig;
   /** Active prompt pack name (see CONFIGURATION.md “Prompt packs”). Base
-   *  level; override per provider/model via `providers`. "default" or unset =
-   *  built-in defaults. Resolved per request against the live model, so
+   *  level; override per provider/model via `providers`. unset = the built-in
+   *  "lean" pack; explicit "default" = full kernel defaults. Resolved per request against the live model, so
    *  switching models mid-session switches the pack. Packs ship text-level
    *  overrides only; a pack's `toolPrompts` follow the base selection (tool
    *  definitions freeze at extension load, before the model is known). */

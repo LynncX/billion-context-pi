@@ -37,7 +37,9 @@ export function discoverPack(name: string, cwd: string): Pack | null {
 
 export function resolvePackName(adapter: AdapterConfig, provider?: string, modelId?: string): string {
   const raw = resolveCompress(adapter.compress, provider, modelId).promptPack;
-  return typeof raw === "string" && isValidPackName(raw) ? raw : "default";
+  // Unset config resolves to the lean pack (token-lean surface, kernel #263);
+  // explicit "default" still opts into the full kernel-default surface.
+  return typeof raw === "string" && isValidPackName(raw) ? raw : "lean";
 }
 
 export function resolveActivePack(

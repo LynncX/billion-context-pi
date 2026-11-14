@@ -192,7 +192,7 @@ All keys below are currently **ACTIVE**.
 |-----|------|---------|--------|-------------|
 | `prompts` | object | *(kernel defaults)* | 🟢 ACTIVE | Override acp-kernel's 4 load-bearing compression prompt rules. Each set field replaces the default verbatim. |
 | `acknowledgePromptsRisk` | boolean | `false` | 🟢 ACTIVE | Must be `true` for `prompts` overrides to take effect; otherwise overrides are dropped and defaults are used. |
-| `promptPack` | string | `default` | 🟢 ACTIVE | Select a named [prompt pack](#prompt-packs) (e.g. the built-in `lean`) — one line instead of a block of inline `promptSections`/`toolPrompts` JSON; applied as the base layer under your inline overrides. |
+| `promptPack` | string | `lean` | 🟢 ACTIVE | Select a named [prompt pack](#prompt-packs) (e.g. the built-in `lean`) — one line instead of a block of inline `promptSections`/`toolPrompts` JSON; applied as the base layer under your inline overrides. |
 
 **Environment variables**
 
@@ -694,7 +694,7 @@ The flow is:
 ### `compress.promptPack`
 
 - **Type:** `string` — pack name (`[A-Za-z0-9][A-Za-z0-9._-]*`, no path separators)
-- **Default:** `"default"`
+- **Default:** `"lean"` (unset); pass `"default"` explicitly for the full kernel-default surface
 - **Status:** 🟢 ACTIVE
 - **Description:** Selects a **prompt pack** — a named bundle of surface overrides (prompt sections, nudge sections, tool prompts, delegate prompt, compression rules) applied as the base layer under your inline `acp.json` overrides. Resolved through the same three-level cascade as every other `compress.*` field: `models > providers > global`, per active model, per turn. See [Prompt Packs](#prompt-packs) for the full reference and the built-in `lean` pack.
 

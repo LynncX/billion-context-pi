@@ -113,12 +113,13 @@ test("resolvePackName walks the three compress levels, model wins", () => {
   assert.equal(resolvePackName(c), "lean");
 });
 
-test("resolveActivePack: default pack for no selection; project file discovered; project shadows builtin; filename is identity", async () => {
+test("resolveActivePack: lean pack for no selection; project file discovered; project shadows builtin; filename is identity", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "acp-pack-"));
   try {
-    assert.equal(resolveActivePack(adapter(), dir).name, "default");
-    assert.deepEqual(resolveActivePack(adapter(), dir).surface, {});
+    assert.equal(resolveActivePack(adapter(), dir).name, "lean");
+    assert.equal(resolveActivePack(adapter(), dir).source, "builtin:lean");
     assert.equal(resolveActivePack(adapter({ promptPack: "default" }), dir).name, "default");
+    assert.deepEqual(resolveActivePack(adapter({ promptPack: "default" }), dir).surface, {});
     assert.equal(resolveActivePack(adapter({ promptPack: "lean" }), dir).name, "lean");
     assert.equal(resolveActivePack(adapter({ promptPack: "lean" }), dir).source, "builtin:lean");
 
@@ -325,7 +326,8 @@ test("before_agent_start applies pack prompts per model and resets to defaults w
 
     const reset = beforeAgentStart({ systemPrompt: "" }, { model: { provider: "anthropic", id: "claude-x" }, cwd: dir });
     assert.ok(!reset.systemPrompt.includes("PACK PHILO RULE"), "switching to a model without the pack must drop its rules");
-    assert.ok(reset.systemPrompt.includes(defaultPhilo), "kernel default rules restored after switch-away");
+    assert.ok(!reset.systemPrompt.includes(defaultPhilo), "unset pack resolves to lean — philosophy stays out of the resident prompt");
+    assert.ok(reset.systemPrompt.includes("Compress consumed history with compress"), "lean acpTags compact form restored after switch-away");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -393,10 +395,10 @@ test("dir source list() survives missing directory; builtin source lists default
   assert.equal(defaultPack.surface, defaultPack.surface);
 });
 
-test("resolveSurfaceMeta reports default when no pack is selected", async () => {
+test("resolveSurfaceMeta reports lean when no pack is selected", async () => {
   const adapter = {} satisfies AdapterConfig;
   const meta = resolveSurfaceMeta(adapter, tmpdir());
-  assert.equal(meta.pack, "default");
+  assert.equal(meta.pack, "lean");
   assert.equal(meta.host.startsWith("billion-context-pi "), true);
 });
 
