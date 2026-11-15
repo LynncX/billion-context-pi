@@ -26,17 +26,19 @@ export function setFooterPhase(name: string): void {
   footerPhase = name;
 }
 
-/** Refresh the footer delegate-usage line. Cheap: reads the accumulated total
- *  and no-ops when the rendered text is unchanged (called on a 500ms tick). */
+/** Refresh the footer line (delegate usage + current work phase). Cheap:
+ *  reads accumulated totals and no-ops when the rendered text is unchanged
+ *  (called on the fleet-widget 500ms tick and after each compress { phase }). */
 export function updateFooterStatus(): void {
   if (!ui) return;
+  const parts: string[] = [];
   const usage = getDelegateUsage();
-  let text: string | undefined;
   if (usage && usage.totalTokens > 0) {
     const costStr = usage.cost.total > 0 ? ` ($${usage.cost.total.toFixed(4)})` : "";
-    text = `sub-agents \u2191${formatCompactTokens(usage.input)} \u2193${formatCompactTokens(usage.output)}${costStr}`;
+    parts.push(`sub-agents \u2191${formatCompactTokens(usage.input)} \u2193${formatCompactTokens(usage.output)}${costStr}`);
   }
-  if (text && footerPhase) text += ` · ${footerPhase}`;
+  if (footerPhase) parts.push(`phase: ${footerPhase}`);
+  const text = parts.length > 0 ? parts.join(" · ") : undefined;
   if ((text ?? "") === lastFooterText) return;
   lastFooterText = text ?? "";
   try {
