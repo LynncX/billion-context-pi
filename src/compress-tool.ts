@@ -16,6 +16,7 @@ import { countUnicodeEscapes, findUnverifiableUserQuote, sanitizeSummary } from 
 import { assertNotAborted } from "./abort.js";
 import { getSystemPromptText } from "./compat.js";
 import { UNSUPPORTED_HOST_MESSAGE } from "./omp.js";
+import { setFooterPhase } from "./footer-status.js";
 
 function formatK(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n);
@@ -41,6 +42,7 @@ const CompressParams = Type.Object({
     Type.String({ description: "JSON-encoded array of ranges — accepted because non-strict-tool providers sometimes stringify array arguments; parsed automatically." }),
   ], { description: "One or more ranges to compress, each with start/end boundaries and a summary. When compressing multiple unrelated ranges in one call, give each its own topic." }),
   summaryMaxChars: Type.Optional(Type.Number({ description: "Override max summary length (default max: 20000 chars). Use when content is important and needs more detail — don't lose critical info just to fit the limit." })),
+  phase: Type.Optional(Type.String({ description: "New work-phase label (e.g. 'locate' -> 'modify-and-test'). Set when this compress closes out one phase and starts the next; shown in acp_status and the footer. Distinct from topic, which labels a single compressed block." })),
 });
 
 type CompressArgs = Static<typeof CompressParams>;
@@ -57,6 +59,7 @@ export function makeCompressTool(runtime: AcpRuntime, overrides?: ToolPromptOver
       "Batch multiple unrelated ranges in one call — each gets its own topic and summary.",
       "Write dense, self-contained summaries — preserve file paths, signatures, errors, and decisions verbatim.",
       "Never compress content the current step is actively using.",
+      "Entering a new work phase? Compress the consumed phase's ranges and pass phase: 'new-phase-name' in the same call.",
     ],
     parameters: CompressParams,
     async execute(toolCallId, params, signal, _onUpdate, ctx): Promise<AgentToolResult<unknown>> {
@@ -503,6 +506,14 @@ async function handleCompress(args: CompressArgs, runtime: AcpRuntime, ctx: Exte
   // #453: stable persisted-boundary key — must match the key the context
   // transform records outcomes under (retryBreakerKey); a merged-view key
   // churns under fork hosts and would never see the latched cap.
+  const requestedPhase = typeof args.phase === "string" ? args.phase.trim() : "";
+  const prevPhase = runtime.getPhase(ctx);
+  let phaseLine = "";
+  if (requestedPhase && requestedPhase !== prevPhase) {
+    runtime.setPhase(ctx, requestedPhase);
+    setFooterPhase(requestedPhase);
+    phaseLine = prevPhase ? `Phase: ${prevPhase} -> ${requestedPhase}` : `Phase: ${requestedPhase}`;
+  }
   const turnKey = retryBreakerKey(ctx.sessionManager, resolveHostSession(runtime.adapter)) ?? sid;
   const snapshot = compressibleSnapshotText(turn.nudge);
   if (runtime.compressRetryCappedFor(sid, turnKey)) {
@@ -616,6 +627,7 @@ async function handleCompress(args: CompressArgs, runtime: AcpRuntime, ctx: Exte
     warnings: warnings.length,
     errors: errors.length,
     newBlockIds: newBlocks.map((b) => b.blockId),
+    phase: requestedPhase || null,
   });
   if (errors.length > 0) {
     logError("compress", { sid: ctx.sessionManager.getSessionId(), event: "errors", count: errors.length, errors: errors.slice(0, 5) });
@@ -650,6 +662,7 @@ async function handleCompress(args: CompressArgs, runtime: AcpRuntime, ctx: Exte
   if (blocksCreated > 0) {
     for (const b of newBlocks) lines.push(summaryFingerprintLine(b.blockId, b.summary));
   }
+  if (phaseLine) lines.push(phaseLine);
   if (warnings.length > 0) lines.push("⚠️ " + warnings.join("; "));
   if (errors.length > 0) lines.push("Errors: " + errors.join("; "));
   // #420: carry the post-compression snapshot so a same-turn follow-up

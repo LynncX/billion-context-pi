@@ -4,6 +4,7 @@ import { getDelegateUsage } from "./delegate-tool.js";
 const FOOTER_STATUS_KEY = "billion-context-pi";
 let ui: ExtensionContext["ui"] | undefined;
 let lastFooterText: string | undefined = "";
+let footerPhase: string | undefined;
 
 /** Mirrors pi's footer.js formatTokens: lowercase k/M, thresholds <1000/<10000/<1e6/<1e7. */
 export function formatCompactTokens(count: number): string {
@@ -19,6 +20,12 @@ export function initFooterStatus(ctx: ExtensionContext): void {
   lastFooterText = undefined;
 }
 
+/** Set the current work-phase label (via compress { phase }); rendered in the
+ *  footer alongside the delegate-usage line on the next tick. */
+export function setFooterPhase(name: string): void {
+  footerPhase = name;
+}
+
 /** Refresh the footer delegate-usage line. Cheap: reads the accumulated total
  *  and no-ops when the rendered text is unchanged (called on a 500ms tick). */
 export function updateFooterStatus(): void {
@@ -29,6 +36,7 @@ export function updateFooterStatus(): void {
     const costStr = usage.cost.total > 0 ? ` ($${usage.cost.total.toFixed(4)})` : "";
     text = `sub-agents \u2191${formatCompactTokens(usage.input)} \u2193${formatCompactTokens(usage.output)}${costStr}`;
   }
+  if (text && footerPhase) text += ` · ${footerPhase}`;
   if ((text ?? "") === lastFooterText) return;
   lastFooterText = text ?? "";
   try {

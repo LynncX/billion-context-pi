@@ -104,6 +104,8 @@ async function handleStatus(args: StatusArgs, runtime: AcpRuntime, ctx: Extensio
   const protectedRanges = nudge?.protectedRanges ?? [];
 
   const extra: string[] = [];
+  const phase = runtime.getPhase(ctx);
+  if (phase) extra.push(`Current phase: ${phase}`);
   // issue #257: side-by-side estimate vs provider-real so estimator drift is
   // visible at a glance (Estimate is the pre-floor sent-view meter).
   if (providerReal > 0 && config.modelContextLimit > 0) {

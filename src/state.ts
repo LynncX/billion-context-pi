@@ -24,6 +24,7 @@ interface StateCacheSlot {
   liveRefOrigins: LiveRefOrigin[];
   derivedFrom: DerivedFrom | null;
   activePack?: string;
+  phase?: string;
 }
 
 function stateFileFor(sessionFile: string | undefined): string | null {
@@ -70,10 +71,11 @@ export class SessionStateStore {
     let liveRefOrigins: LiveRefOrigin[] = [];
     let derivedFrom: DerivedFrom | null = null;
     let activePack: string | undefined;
+    let phase: string | undefined;
     if (file) {
       try {
         const raw = await fs.readFile(file, "utf8");
-        const parsed = JSON.parse(raw) as CompressionState & { liveRefOrigins?: unknown; derivedFrom?: unknown; activePack?: unknown; schemaVersion?: unknown; producer?: unknown };
+        const parsed = JSON.parse(raw) as CompressionState & { liveRefOrigins?: unknown; derivedFrom?: unknown; activePack?: unknown; phase?: unknown; schemaVersion?: unknown; producer?: unknown };
         // #368: an unknown NEWER schema means a future writer touched the
         // file. Best-effort read (same producer family), one warning — but we
         // never rewrite structures we do not understand beyond the v1 fields.
@@ -85,6 +87,7 @@ export class SessionStateStore {
           liveRefOrigins = parseLiveRefOrigins(parsed.liveRefOrigins);
           derivedFrom = parseDerivedFrom(parsed.derivedFrom);
           if (typeof parsed.activePack === "string" && parsed.activePack) activePack = parsed.activePack;
+          if (typeof parsed.phase === "string" && parsed.phase) phase = parsed.phase;
         }
       } catch (e) {
         const code = (e as NodeJS.ErrnoException).code;
@@ -101,7 +104,7 @@ export class SessionStateStore {
         if (parentState) state = parentState;
       }
     }
-    this.cache.set(key, { state, liveRefOrigins, derivedFrom, activePack });
+    this.cache.set(key, { state, liveRefOrigins, derivedFrom, activePack, phase });
     return state;
   }
 
@@ -117,6 +120,18 @@ export class SessionStateStore {
     return this.cache.get(cacheKey(sessionFile, sessionId))?.activePack;
   }
 
+  /** Session work-phase label (set via compress { phase }); persisted into the
+   *  sidecar on the next save and shown by acp_status / the footer. */
+  setPhase(sessionFile: string | undefined, sessionId: string, phase: string): void {
+    const key = cacheKey(sessionFile, sessionId);
+    const slot = this.cache.get(key);
+    if (slot) this.cache.set(key, { ...slot, phase });
+  }
+
+  getPhase(sessionFile: string | undefined, sessionId: string): string | undefined {
+    return this.cache.get(cacheKey(sessionFile, sessionId))?.phase;
+  }
+
   async save(state: CompressionState, sessionFile: string | undefined, sessionId: string): Promise<void> {
     const file = stateFileFor(sessionFile);
     const key = cacheKey(sessionFile, sessionId);
@@ -124,6 +139,7 @@ export class SessionStateStore {
     const liveRefOrigins = prev?.liveRefOrigins ?? [];
     const derivedFrom = prev?.derivedFrom ?? null;
     const activePack = prev?.activePack;
+    const phase = prev?.phase;
     // Cache update is unconditional: file-less (in-memory) sessions have no
     // sidecar to persist, but their state must still survive across turns in
     // this process — otherwise every compress result is dropped and the model
@@ -145,6 +161,7 @@ export class SessionStateStore {
       };
       if (derivedFrom) payload.derivedFrom = derivedFrom;
       if (activePack) payload.activePack = activePack;
+      if (phase) payload.phase = phase;
       await fs.writeFile(tmp, JSON.stringify(payload), "utf8");
       await fs.rename(tmp, file);
     } catch (e) {
@@ -159,7 +176,7 @@ export class SessionStateStore {
   setLiveRefOrigins(sessionFile: string | undefined, sessionId: string, origins: LiveRefOrigin[]): void {
     const key = cacheKey(sessionFile, sessionId);
     const slot = this.cache.get(key);
-    if (slot) this.cache.set(key, { state: slot.state, liveRefOrigins: [...origins], derivedFrom: slot.derivedFrom });
+    if (slot) this.cache.set(key, { state: slot.state, liveRefOrigins: [...origins], derivedFrom: slot.derivedFrom, phase: slot.phase });
   }
 
   getDerivedFrom(sessionFile: string | undefined, sessionId: string): DerivedFrom | null {
@@ -169,7 +186,7 @@ export class SessionStateStore {
   setDerivedFrom(sessionFile: string | undefined, sessionId: string, mark: DerivedFrom | null): void {
     const key = cacheKey(sessionFile, sessionId);
     const slot = this.cache.get(key);
-    if (slot) this.cache.set(key, { state: slot.state, liveRefOrigins: slot.liveRefOrigins, derivedFrom: mark });
+    if (slot) this.cache.set(key, { state: slot.state, liveRefOrigins: slot.liveRefOrigins, derivedFrom: mark, phase: slot.phase });
   }
 
   invalidate(): void {
