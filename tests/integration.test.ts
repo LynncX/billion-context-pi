@@ -486,7 +486,7 @@ test("omp rebuilds refs after stale live state before status compression", async
 
 test("system prompt sources compression rules from acp-kernel (no hardcoded drift, no markers)", () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ compress: { promptPack: "default" } })(api as any);
+  createAcpExtension({ delegate: true, compress: { promptPack: "default" } })(api as any);
   const result = handlers.get("before_agent_start")![0]!({ systemPrompt: "" }, {});
   const sp = result.systemPrompt;
   // kernel constants inlined (regression guard against reverting to a hardcoded copy)
@@ -966,7 +966,7 @@ test("#415: project-scope pi-subagents → acp_delegate stands down (tools, shor
       const { api, handlers } = captureApi();
       const shortcuts: string[] = [];
       (api as any).registerShortcut = (key: string) => { shortcuts.push(key); };
-      createAcpExtension({ compress: { promptPack: "default" } })(api as any);
+      createAcpExtension({ delegate: true, compress: { promptPack: "default" } })(api as any);
 
       const notified: string[] = [];
       const ctx = piSessionCtx(fx.tmp, fx.cwd, {
@@ -1000,7 +1000,7 @@ test("#415: user-scope-only pi-subagents → acp_delegate stays active (warning 
       const { api, handlers } = captureApi();
       const shortcuts: string[] = [];
       (api as any).registerShortcut = (key: string) => { shortcuts.push(key); };
-      createAcpExtension()(api as any);
+      createAcpExtension({ delegate: true })(api as any);
 
       const notified: string[] = [];
       const ctx = piSessionCtx(fx.tmp, fx.cwd, {
@@ -1028,7 +1028,7 @@ test("#415: delegate.forceEnable keeps acp_delegate despite project-scope pi-sub
       const { api, handlers } = captureApi();
       const shortcuts: string[] = [];
       (api as any).registerShortcut = (key: string) => { shortcuts.push(key); };
-      createAcpExtension({ delegate: { forceEnable: true } })(api as any);
+      createAcpExtension({ delegate: { enabled: true, forceEnable: true } })(api as any);
 
       const notified: string[] = [];
       const ctx = piSessionCtx(fx.tmp, fx.cwd, {
@@ -1084,7 +1084,7 @@ test("#415: no pi-subagents → acp_delegate registers normally (regression guar
       const { api, handlers } = captureApi();
       const shortcuts: string[] = [];
       (api as any).registerShortcut = (key: string) => { shortcuts.push(key); };
-      createAcpExtension()(api as any);
+      createAcpExtension({ delegate: true })(api as any);
 
       const ctx = piSessionCtx(fx.tmp, fx.cwd);
       await handlers.get("session_start")![0]!({}, ctx);

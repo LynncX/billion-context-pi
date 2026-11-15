@@ -31,7 +31,7 @@ export interface DelegateRoleConfig {
 /** Delegate sub-agent configuration. */
 export interface DelegateConfig {
   /** Enable acp_delegate tools (delegate/wait/cancel) and their system-prompt
-   *  section. Default: true. Set `enabled: false` to skip registering them. */
+   *  section. Default: false (opt-in). Set `enabled: true` to register them. */
   enabled?: boolean;
   /** Keep acp_delegate active even when a third-party subagent extension
    *  (pi-subagents) is installed. Default: false — when pi-subagents is
@@ -123,7 +123,7 @@ export interface DelegatePolicy {
 }
 
 export const DEFAULT_DELEGATE_POLICY: DelegatePolicy = {
-  enabled: true,
+  enabled: false,
   forceEnable: false,
   displayUsage: "separate",
   maxDepth: 2,
@@ -301,7 +301,8 @@ export interface AdapterConfig {
   toolOutputMaxBytes?: number;
   /** Delegate sub-agent config. Accepts a boolean shorthand (`true` →
    *  `{ enabled: true }`, `false` → `{ enabled: false }`) or a DelegateConfig
-   *  object. Default: enabled. */
+   *  object. Default: disabled (opt-in) — set `"delegate": true` or
+   *  `{ "delegate": { "enabled": true } }` to register the tools. */
   delegate?: boolean | DelegateConfig;
   /** Compression tuning. */
   compress?: CompressConfig;
@@ -384,7 +385,7 @@ export const DEFAULT_TOOL_OUTPUT_MAX_BYTES = 50_000;
 export function resolveDelegate(adapter: AdapterConfig): DelegatePolicy {
   const d = adapter.delegate;
   const cfg: DelegateConfig = typeof d === "object" && d !== null ? d : {};
-  const enabled = typeof d === "object" && d !== null ? d.enabled !== false : d !== false;
+  const enabled = typeof d === "object" && d !== null ? d.enabled === true : d === true;
   const displayUsage = cfg.displayUsage ?? adapter.displayUsage ?? "separate";
   const maxDepth = resolveMaxDepth(process.env.PI_ACP_DELEGATE_MAX_DEPTH ?? cfg.maxDepth);
   const syncTimeoutMs = resolveTimeoutMinutes(

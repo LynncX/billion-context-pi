@@ -103,9 +103,9 @@ test("resolveConfig handles all three compress fields together", () => {
   assert.equal(cfg.nudge.growthCap, 40000);
 });
 
-test("resolveDelegate: undefined delegate defaults to enabled + separate + skip", () => {
+test("resolveDelegate: undefined delegate defaults to disabled (opt-in) + separate + skip", () => {
   const r = resolveDelegate({});
-  assert.equal(r.enabled, true);
+  assert.equal(r.enabled, false);
   assert.equal(r.displayUsage, "separate");
   assert.equal(r.notifyIfRead, "skip");
 });
@@ -206,9 +206,9 @@ test("resolveDelegate: legacy flat displayUsage still works with boolean delegat
   assert.equal(r.displayUsage, "merged");
 });
 
-test("resolveDelegate: legacy flat displayUsage still works with undefined delegate", () => {
+test("resolveDelegate: legacy flat displayUsage still works with undefined delegate (disabled default)", () => {
   const r = resolveDelegate({ displayUsage: "merged" });
-  assert.equal(r.enabled, true);
+  assert.equal(r.enabled, false);
   assert.equal(r.displayUsage, "merged");
 });
 
@@ -334,7 +334,7 @@ test("resolveDelegate: object exposes thinkingLevel + per-role agents", () => {
       },
     },
   });
-  assert.equal(r.enabled, true);
+  assert.equal(r.enabled, false);
   assert.equal(r.thinkingLevel, "medium");
   assert.deepEqual(r.agents?.reviewer, { model: "openai/gpt-5", thinkingLevel: "high" });
   assert.deepEqual(r.agents?.worker, { model: "anthropic/claude-5" });

@@ -92,13 +92,13 @@ async function withConfigs(
 }
 
 
-test("delegate toggle: default config keeps the acp_delegate tools and prompt section", async () => {
+test("delegate toggle: default config drops the acp_delegate tools and prompt section (opt-in)", async () => {
     await withConfigs(undefined, undefined, async (cwd) => {
         const { api, handlers } = captureApi();
         createAcpExtension({ ...ADAPTER })(api as any);
         const { tools, systemPrompt } = await boot(api, handlers, cwd);
-        for (const name of DELEGATE_TOOLS) assert.ok(tools.includes(name), `${name} registered by default`);
-        assert.ok(systemPrompt.includes(DELEGATE_PROMPT_MARKER), "delegate prompt section present by default");
+        for (const name of DELEGATE_TOOLS) assert.ok(!tools.includes(name), `${name} must not be registered by default`);
+        assert.ok(!systemPrompt.includes(DELEGATE_PROMPT_MARKER), "delegate prompt section must be gone by default");
     });
 });
 
