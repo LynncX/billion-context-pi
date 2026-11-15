@@ -56,6 +56,22 @@ test("load keeps activePack and phase independent", async () => {
   assert.equal(raw.activePack, "lean");
 });
 
+test("phase survives a second save that no longer carries setPhase (regression: cache slot must not drop phase)", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "acp-phase-"));
+  const file = path.join(dir, "session.jsonl");
+  await fs.writeFile(file, "{}\n");
+  const store = new SessionStateStore();
+  const state = await store.load(file, "sid");
+  store.setPhase(file, "sid", "locate");
+  await store.save(state, file, "sid");
+  // second save in a later turn — prev slot must still carry phase
+  await store.save(state, file, "sid");
+  const raw = JSON.parse(await fs.readFile(file + ".acp.json", "utf8")) as { phase?: unknown };
+  assert.equal(raw.phase, "locate");
+  // and the in-memory slot keeps it too, so a third save is also safe
+  assert.equal(store.getPhase(file, "sid"), "locate");
+});
+
 test("state without phase stays untouched", () => {
   const store = new SessionStateStore();
   const state = createInitialState();

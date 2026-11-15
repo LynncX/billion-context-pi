@@ -144,7 +144,7 @@ export class SessionStateStore {
     // sidecar to persist, but their state must still survive across turns in
     // this process — otherwise every compress result is dropped and the model
     // re-compresses the same original context forever (issue #322).
-    this.cache.set(key, { state, liveRefOrigins, derivedFrom, activePack });
+    this.cache.set(key, { state, liveRefOrigins, derivedFrom, activePack, phase });
     if (!file) return;
     const dir = path.dirname(file);
     await fs.mkdir(dir, { recursive: true }).catch((e: unknown) => {
