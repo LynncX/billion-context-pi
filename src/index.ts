@@ -28,7 +28,7 @@ import { carryHostSystemMessages } from "./system-passthrough.js";
 import { sanitizeToolPairing } from "./tool-pair-sanitizer.js";
 import { countThinkingChars, dropCompressReasoning } from "./reasoning-drop.js";
 import { collapseAssistantDegeneration, degenerationNotice, lastAssistantRuns, resolveDegenerationGuard } from "./degeneration.js";
-import { buildAcpSystemPrompt, ACP_DELEGATE_PROMPT } from "./system-prompt.js";
+import { buildAcpSystemPrompt, ACP_DELEGATE_PROMPT, LEAN_NUDGE_SECTIONS } from "./system-prompt.js";
 import { delegateStatusWidget } from "./fleet-widget.js";
 import { openFleetInspector } from "./fleet-inspector.js";
 import { applyStripImages } from "./strip-images.js";
@@ -989,7 +989,9 @@ function activeNudgeSections(runtime: AcpRuntime, ctx?: ExtensionContext): Nudge
   const m = ctx?.model as { provider?: string; id?: string } | undefined;
   const cwd = ctx?.cwd ?? process.cwd();
   const pack = resolveActivePack(runtime.adapter, cwd, m?.provider, m?.id);
-  return mergeSurface(pack, runtime.adapter).nudgeSections;
+  const merged = mergeSurface(pack, runtime.adapter).nudgeSections;
+  if (pack.name !== "lean") return merged;
+  return { ...LEAN_NUDGE_SECTIONS, ...merged };
 }
 
 // Context-overflow self-heal: when the model API rejects a request because the

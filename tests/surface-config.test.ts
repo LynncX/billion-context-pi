@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defaultPrompts } from "acp-kernel";
-import { buildAcpSystemPrompt, ACP_DELEGATE_PROMPT, sanitizePromptSections, SECTION_KEYS } from "../src/system-prompt.js";
+import { buildAcpSystemPrompt, ACP_DELEGATE_PROMPT, sanitizePromptSections, SECTION_KEYS, LEAN_NUDGE_SECTIONS } from "../src/system-prompt.js";
 import { sanitizeToolPrompts, sanitizeNudgeSections, applyToolPromptOverrides, readToolSurfaceSync, sanitizeSurfaceConfig } from "../src/surface.js";
 import { loadUserConfig } from "../src/user-config.js";
 
@@ -130,4 +130,11 @@ test("loadUserConfig picks up the four new keys from project acp.json", async ()
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("lean nudge sections are compact", () => {
+  assert.ok(LEAN_NUDGE_SECTIONS.efficiencyNote!.length < 100);
+  assert.ok(LEAN_NUDGE_SECTIONS.emergencyHeader!.length < 100);
+  assert.ok(LEAN_NUDGE_SECTIONS.t2Guidance!.length < 200);
+  assert.ok(LEAN_NUDGE_SECTIONS.t3Guidance!.length < 200);
 });

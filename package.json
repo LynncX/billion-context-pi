@@ -17,11 +17,12 @@
 	},
 	"pi": {
 		"extensions": [
-			"./dist/index.js"
+			"./extensions/billion-context-pi.ts"
 		]
 	},
 	"files": [
 		"dist",
+		"extensions",
 		"schema",
 		"README.md",
 		"LICENSE"
