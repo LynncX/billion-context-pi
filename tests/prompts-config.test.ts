@@ -19,6 +19,14 @@ test("buildAcpSystemPrompt with defaults contains the philosophy and tier rules"
   assert.ok(prompt.includes(defaultPrompts.tier3CondenseRules.slice(0, 40)), "embeds tier3CondenseRules");
 });
 
+test("buildAcpSystemPrompt omits delegate compress hint when delegate is disabled", () => {
+  const hint = "A sub-agent or delegated task has returned a large result";
+  assert.ok(buildAcpSystemPrompt(defaultPrompts).includes(hint));
+  const lean = buildAcpSystemPrompt(defaultPrompts, undefined, false);
+  assert.ok(!lean.includes(hint));
+  assert.ok(lean.includes("Verbose command output"));
+});
+
 test("buildAcpSystemPrompt reflects acknowledged custom prompts", () => {
   const custom = resolvePrompts(
     { compressPhilosophy: "CUSTOM-PHILOSOPHY-MARKER" },

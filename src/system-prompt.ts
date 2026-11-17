@@ -86,14 +86,19 @@ export function sanitizePromptSections(raw: unknown): Partial<PiPromptSections> 
   return out;
 }
 
-export function buildAcpSystemPrompt(prompts: Prompts, sections?: Partial<PiPromptSections>): string {
+const DELEGATE_COMPRESS_HINT = "- A sub-agent or delegated task has returned a large result that you have already extracted the key facts from.\n";
+
+export function buildAcpSystemPrompt(prompts: Prompts, sections?: Partial<PiPromptSections>, includeDelegateHint = true): string {
   const ruleSlots: Record<string, string> = {
     philosophy: prompts.compressPhilosophy,
     howToCompress: prompts.howToCompressRules,
     tier2: prompts.tier2DistillRules,
     tier3: prompts.tier3CondenseRules,
   };
-  const filled = SECTIONS.map(([key, text]) => [key, text || (ruleSlots[key] ?? text)] as const);
+  const filled = SECTIONS.map(([key, text]) => {
+    const value = text || (ruleSlots[key] ?? text);
+    return [key, includeDelegateHint ? value : value.replace(DELEGATE_COMPRESS_HINT, "")] as const;
+  });
   const sanitized = sanitizePromptSections(sections);
   return "\nACP context management\n\n" + applySectionOverrides(filled, sanitized as Record<string, SectionOverride>).join("\n\n") + "\n";
 }
