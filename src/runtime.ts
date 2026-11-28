@@ -63,6 +63,7 @@ export interface SessionRef {
   sessionFile?: string;
 }
 
+
 export interface AcpRuntime {
   core: CompressionCore;
   /** Set when the host is unsupported (currently: OMP / oh-my-pi) or when the
@@ -118,12 +119,9 @@ export interface AcpRuntime {
   setAdapter(adapter: AdapterConfig): void;
   prompts: Prompts;
   setPrompts(prompts: Prompts): void;
-  markNudgeShown(sid: string, turnKey: string, tokenCount?: number): void;
-  nudgeShownFor(sid: string, turnKey: string): boolean;
-  /** tokenCount at the last actual nudge injection for this turn, for growth-aware re-inject (issue #269). */
-  nudgeShownTokensFor(sid: string, turnKey: string): number | undefined;
-  /** Clears the token-count stamps recorded by markNudgeShown — used on a token-scale flip (issue #267) so the same-turn re-inject floor (#269 / PR #316) is not computed against an old-scale stamp. */
-  clearNudgeTokenStamps(sid: string): void;
+  /** Non-emergency nudges are injected only at the first context event of a
+   *  user turn. Claims the turn's slot: true on the first call, false after. */
+  claimNudgeTurn(sid: string, turnKey: string): boolean;
   /** Like the nudgeShown* pair but tracks the persisted display-only session
    *  entry (issue #326): at most one record per user turn even when the
    *  emergency nudge re-injects on every LLM call. */
@@ -394,30 +392,17 @@ export function createRuntime(adapter: AdapterConfig): AcpRuntime {
   let lastUserConfigKey: string | undefined;
   let promptsRef: Prompts = defaultPrompts;
   const nudgeShownTurns = new Map<string, Set<string>>();
-  const nudgeShownTokens = new Map<string, Map<string, number>>();
-  function markNudgeShown(sid: string, turnKey: string, tokenCount?: number): void {
-    let turns = nudgeShownTurns.get(sid);
-    if (!turns) { turns = new Set(); nudgeShownTurns.set(sid, turns); }
+  const nudgeClaimedTurns = new Map<string, Set<string>>();
+  function claimNudgeTurn(sid: string, turnKey: string): boolean {
+    let turns = nudgeClaimedTurns.get(sid);
+    if (!turns) { turns = new Set(); nudgeClaimedTurns.set(sid, turns); }
+    if (turns.has(turnKey)) return false;
     turns.add(turnKey);
-    if (tokenCount !== undefined) {
-      let toks = nudgeShownTokens.get(sid);
-      if (!toks) { toks = new Map(); nudgeShownTokens.set(sid, toks); }
-      toks.set(turnKey, tokenCount);
-    }
-  }
-  function nudgeShownFor(sid: string, turnKey: string): boolean {
-    return nudgeShownTurns.get(sid)?.has(turnKey) ?? false;
-  }
-  function nudgeShownTokensFor(sid: string, turnKey: string): number | undefined {
-    return nudgeShownTokens.get(sid)?.get(turnKey);
+    return true;
   }
   function clearNudgeTracking(sid: string): void {
-    nudgeShownTurns.delete(sid);
-    nudgeShownTokens.delete(sid);
+    nudgeClaimedTurns.delete(sid);
     nudgeRecordedTurns.delete(sid);
-  }
-  function clearNudgeTokenStamps(sid: string): void {
-    nudgeShownTokens.delete(sid);
   }
   const nudgeRecordedTurns = new Map<string, Set<string>>();
   function markNudgeRecorded(sid: string, turnKey: string): void {
@@ -932,4 +917,4 @@ export function createRuntime(adapter: AdapterConfig): AcpRuntime {
   let refused = false;
   let refusalMessage: string | null = null;
   let delegateStoodDown = false;
-  return { core, store, get refused() { return refused; }, set refused(v: boolean) { refused = v; }, get refusalMessage() { return refusalMessage; }, set refusalMessage(v: string | null) { refusalMessage = v; }, get delegateStoodDown() { return delegateStoodDown; }, set delegateStoodDown(v: boolean) { delegateStoodDown = v; }, get adapter() { return adapterRef; }, setAdapter: (a) => { adapterRef = a; }, get prompts() { return promptsRef; }, setPrompts: (p) => { promptsRef = p; }, markNudgeShown, nudgeShownFor, nudgeShownTokensFor, clearNudgeTracking, clearNudgeTokenStamps, markNudgeRecorded, nudgeRecordedFor, noteCompressOutcomes, compressRetryCappedFor, clearCompressRetryTracking, liveContextLimit, configFor, reasoningDropFor, reloadConfig, stateFor, save, getPhase, setPhase, deriveChildState: deriveChild, acquireLock, overflowFor, overflowDrop, noteSentViewCount, peekSentViewCount, dropSentViewCount, dropProjectionCache, noteDeadCompress, clearDeadCompress, throttleFor, throttleDrop , noteTokenScale, dropTokenScale, noteKhatUsage, khatFor, setKhatPending, dropKhat, noteHostUsage, dropHostUsageSamples, noteSizeDivergence, dropSizeDivergence, noteTerminalEscape, dropTerminalEscape, noteTruncationSkipped, dropTruncationSkipped, stripImagesFor };}
+  return { core, store, get refused() { return refused; }, set refused(v: boolean) { refused = v; }, get refusalMessage() { return refusalMessage; }, set refusalMessage(v: string | null) { refusalMessage = v; }, get delegateStoodDown() { return delegateStoodDown; }, set delegateStoodDown(v: boolean) { delegateStoodDown = v; }, get adapter() { return adapterRef; }, setAdapter: (a) => { adapterRef = a; }, get prompts() { return promptsRef; }, setPrompts: (p) => { promptsRef = p; }, claimNudgeTurn, clearNudgeTracking, markNudgeRecorded, nudgeRecordedFor, noteCompressOutcomes, compressRetryCappedFor, clearCompressRetryTracking, liveContextLimit, configFor, reasoningDropFor, reloadConfig, stateFor, save, getPhase, setPhase, deriveChildState: deriveChild, acquireLock, overflowFor, overflowDrop, noteSentViewCount, peekSentViewCount, dropSentViewCount, dropProjectionCache, noteDeadCompress, clearDeadCompress, throttleFor, throttleDrop , noteTokenScale, dropTokenScale, noteKhatUsage, khatFor, setKhatPending, dropKhat, noteHostUsage, dropHostUsageSamples, noteSizeDivergence, dropSizeDivergence, noteTerminalEscape, dropTerminalEscape, noteTruncationSkipped, dropTruncationSkipped, stripImagesFor };}

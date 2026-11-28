@@ -603,7 +603,7 @@ function wireContextTransform(pi: ExtensionAPI, runtime: AcpRuntime, standDownIf
           if (shown > 0) reanchored[Number(tier)] = tokenCount;
         }
         state.nudge.lastShownByTier = reanchored;
-        runtime.clearNudgeTokenStamps(sid);
+
         logInfo("growth-scale", { sid, event: "scale-flip-reanchor", source: khatReport.scaleChanged ? "khat" : "dead-band", khat: khatReport.khat, estScaleWins: sentTokens >= hostFloor, predates, hostFloor, sentTokens, tokenCount });
       }
       debug.event("context-in", {
@@ -619,6 +619,9 @@ function wireContextTransform(pi: ExtensionAPI, runtime: AcpRuntime, standDownIf
         activeBefore: state.blocks.filter((b) => b.active).length,
       });
 
+      // decideNudge advances these when it decides to inject; restored below
+      // when the decision is deferred, so the deferral does not swallow growth.
+      const nudgeStamps = { shown: state.nudge.lastNudgeShownTokens, byTier: { ...state.nudge.lastShownByTier } };
       const turn = runtime.core.processTurn({ messages: coreMessages, state, config, tokenCount });
       await runtime.save(turn.state, ctx);
 
@@ -763,7 +766,13 @@ function wireContextTransform(pi: ExtensionAPI, runtime: AcpRuntime, standDownIf
     // #364: one policy for all turn-boundary decisions this event (turnKey +
     // outcome scoping); default-off keeps pi-native boundaries.
     const turnPolicy = resolveHostSession(runtime.adapter);
-    const turnKey = lastTurnBoundaryId(entries, turnPolicy) ?? sid;
+    const turnBoundary = lastTurnBoundaryId(entries, turnPolicy);
+    const turnKey = turnBoundary ?? sid;
+    // A non-emergency nudge goes out only at the FIRST context event of a user
+    // turn — right after the user's message, which the model sees alongside
+    // the nudge and can weigh task continuity. Mid-turn decisions are deferred
+    // to that slot, so a running task is never interrupted.
+    const turnStart = turnBoundary === undefined || runtime.claimNudgeTurn(sid, turnKey);
     // #453: the retry breaker keys off PERSISTED boundaries only — under fork
     // hosts the merged `entries` carry content-addressed live-* ids (#459) for
     // the not-yet-persisted tail, which can still churn when the host's view
@@ -784,33 +793,6 @@ function wireContextTransform(pi: ExtensionAPI, runtime: AcpRuntime, standDownIf
     const compressOutcomes = collectCompressOutcomes(entries, lastTurnBoundaryIndex(entries, turnPolicy));
     const outcome = compressOutcomes.length > 0 ? runtime.noteCompressOutcomes(sid, retryTurnKey, compressOutcomes) : null;
 
-    // Growth-aware re-inject bookkeeping (issue #269) runs on EVERY context
-    // event, not only when the kernel wants to inject: the drop re-anchor
-    // must advance even on idle events (post-compress collapse), or the
-    // baseline would keep pointing at the pre-compress peak and suppress the
-    // next pressure nudge straight into the emergency band.
-    // Floor mirrors the kernel's decideNudge cadence inputs (config carries
-    // kernel defaults via defaultConfig, so unset fields are the kernel's own):
-    //   nudgeGrowthTokens = min(growthCap, max(growthFloor, limit × growthRatio))
-    //   floor = max(minGrowthFloor, minGrowthRatio × nudgeGrowthTokens)
-    const adaptiveGrowth =
-      !config.modelContextLimit || config.modelContextLimit <= 0
-        ? config.nudge.growthFloor
-        : Math.min(
-            config.nudge.growthCap,
-            Math.max(config.nudge.growthFloor, Math.round(config.modelContextLimit * config.nudge.growthRatio)),
-          );
-    const reInjectFloor = Math.max(config.nudge.minGrowthFloor, config.nudge.minGrowthRatio * adaptiveGrowth);
-    let shownAt = runtime.nudgeShownTokensFor(sid, turnKey);
-    if (shownAt !== undefined && tokenCount < shownAt - adaptiveGrowth) {
-      // Mirror the kernel's drop re-anchor (nudgeNode): after a successful
-      // compress the meter collapses; growth since the last shown must
-      // restart from the new baseline, not from the old peak.
-      logInfo("nudge", { sid: ctx.sessionManager.getSessionId(), event: "drop-reanchor", turnKey, from: shownAt, to: tokenCount });
-      shownAt = tokenCount;
-      runtime.markNudgeShown(sid, turnKey, tokenCount);
-    }
-
     if (turn.nudge?.shouldInject) {
       // Two independent channels for the nudge:
       //  1. CONTEXT injection (always on): the nudge is appended to the
@@ -820,21 +802,9 @@ function wireContextTransform(pi: ExtensionAPI, runtime: AcpRuntime, standDownIf
       //  2. TERMINAL echo (debug only): when debug is on, also print the exact
       //     text via ctx.ui.notify so the user can observe what is being
       //     injected while debugging. The model never sees terminal output.
-      // Emergency nudges (usage >= 95%) bypass the per-turn dedup so the
-      // overflow warning always reaches the model. Other nudges inject at most
-      // once per turn: pi fires the context event multiple times per assistant
-      // reply (streaming/tool loop), and without this gate the same nudge
-      // would be appended on every event. Exception (issue #269): once the
-      // context has GROWN by a full growth floor since the last actual
-      // injection, the nudge is allowed to re-inject within the same turn — a
-      // model that ignored the earlier nudge gets a fresh reminder on the new
-      // growth instead of being driven into the emergency band first. The
-      // floor mirrors the kernel's own anti-thrashing cadence (decideNudge:
-      // growthFloor = max(minGrowthFloor, minGrowthRatio × nudgeGrowthTokens),
-      // nudgeGrowthTokens = resolveAdaptiveGrowth — acp-kernel), so the
-      // re-inject never fires more eagerly than the kernel's growth-branch
-      // cadence and merely extends it to the pressure branch (75%+), which the
-      // kernel re-decides on every event by design.
+      // Emergency nudges (usage >= 95%) are injected into the context on
+      // every LLM call until the retry cap burns, so the overflow warning
+      // always reaches the model. Every other nudge waits for the turn start.
       const emergency = turn.nudge.breakdown?.emergencyOverride === 1;
       // Recommend only ranges the model can actually compress: a tiny
       // fragmented range in the list makes batched attempts fail atomically
@@ -847,9 +817,14 @@ function wireContextTransform(pi: ExtensionAPI, runtime: AcpRuntime, standDownIf
       // MAX_COMPRESS_ATTEMPTS attempts, stop re-injecting the nudge — the
       // kernel's emergency truncation still shrinks context mechanically.
       const retryCapped = runtime.compressRetryCappedFor(sid, retryTurnKey);
-      const reInjectReady = shownAt === undefined || tokenCount - shownAt >= reInjectFloor;
-      const alreadyShown = retryCapped || (!emergency && runtime.nudgeShownFor(sid, turnKey) && !reInjectReady);
-      if (!alreadyShown) {
+      const deferred = !emergency && !turnStart;
+      if (deferred) {
+        turn.state.nudge.lastNudgeShownTokens = nudgeStamps.shown;
+        turn.state.nudge.lastShownByTier = nudgeStamps.byTier;
+        await runtime.save(turn.state, ctx);
+        debug.event("nudge-deferred", { sid: ctx.sessionManager.getSessionId(), turnKey, reason: turn.nudge.reason, tokenCount });
+      }
+      if (!deferred && !retryCapped) {
         rebuilt.push(nudgeMessage(turn.nudge, turn.state.blocks.filter((b) => b.active), runtime.prompts, activeNudgeSections(runtime, ctx)));
         const rendered = renderNudgeText(turn.nudge, runtime.prompts, activeNudgeSections(runtime, ctx));
         const top = [...turn.nudge.compressibleRanges].sort((a, b) => b.tokens - a.tokens)[0];
@@ -860,8 +835,8 @@ function wireContextTransform(pi: ExtensionAPI, runtime: AcpRuntime, standDownIf
         if (debugOn && ctx.hasUI) {
           ctx.ui.notify(`[ACP nudge → context]${emergency ? " [EMERGENCY]" : ""}\n${rendered.text}${example}`);
         }
-        if (!emergency) runtime.markNudgeShown(sid, turnKey, tokenCount);
-        debug.event("nudge-injected", { sid: ctx.sessionManager.getSessionId(), voice: rendered.voice, channels: ["context", debugOn ? "terminal" : null].filter(Boolean), emergency, turnKey, reInject: shownAt !== undefined, text: rendered.text + example });
+
+        debug.event("nudge-injected", { sid: ctx.sessionManager.getSessionId(), voice: rendered.voice, channels: ["context", debugOn ? "terminal" : null].filter(Boolean), emergency, turnKey, text: rendered.text + example });
         // issue #326: persist a compact display-only record so the injection
         // survives restarts (TUI scrollback + session file). One per user turn:
         // emergency nudges re-inject on every LLM call and must not flood the
@@ -875,8 +850,8 @@ function wireContextTransform(pi: ExtensionAPI, runtime: AcpRuntime, standDownIf
             logWarn("nudge", { sid: ctx.sessionManager.getSessionId(), event: "persist-failed", error: e instanceof Error ? e.message : String(e) });
           }
         }
-      } else {
-        debug.event("nudge-suppressed", { sid: ctx.sessionManager.getSessionId(), turnKey, reason: turn.nudge.reason, shownAt: shownAt ?? null, tokenCount, adaptiveGrowth, reInjectFloor });
+      } else if (!deferred) {
+        debug.event("nudge-suppressed", { sid: ctx.sessionManager.getSessionId(), turnKey, reason: turn.nudge.reason, tokenCount });
       }
     }
 

@@ -362,14 +362,13 @@ test("clearCompressRetryTracking: drops one session only; siblings survive (#317
   assert.equal(rt.noteCompressOutcomes("B", "u1", [fail("b0"), fail("b1")]).count, 2, "B unaffected by A's clear");
 });
 
-test("nudge ledger: per-session mark/query/clear isolation (#317)", () => {
+test("nudge turn slot: per-session claim/clear isolation (#317)", () => {
   const rt = createRuntime({});
-  rt.markNudgeShown("A", "u1");
-  assert.equal(rt.nudgeShownFor("A", "u1"), true);
-  assert.equal(rt.nudgeShownFor("B", "u1"), false, "B unaffected by A's nudge record");
+  assert.equal(rt.claimNudgeTurn("A", "u1"), true);
+  assert.equal(rt.claimNudgeTurn("A", "u1"), false, "claimed once per turn");
+  assert.equal(rt.claimNudgeTurn("B", "u1"), true, "B unaffected by A's claim");
   rt.clearNudgeTracking("A");
-  assert.equal(rt.nudgeShownFor("A", "u1"), false, "A cleared");
-  rt.markNudgeShown("A", "u2");
-  assert.equal(rt.nudgeShownFor("A", "u2"), true);
-  assert.equal(rt.nudgeShownFor("B", "u2"), false);
+  assert.equal(rt.claimNudgeTurn("A", "u1"), true, "A cleared");
+  assert.equal(rt.claimNudgeTurn("B", "u1"), false, "B survives A's clear");
+  assert.equal(rt.claimNudgeTurn("A", "u2"), true, "a new turn gets its own slot");
 });
