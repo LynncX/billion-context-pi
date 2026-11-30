@@ -125,3 +125,19 @@ test("emergency (95%) still injects mid-task and is never deferred", async () =>
   const r3 = await fire(h, [...bulk(), anchor(175_000)], 175_000);
   assert.ok(nudgeCount(r3) >= 1, "emergency keeps injecting without a growth floor");
 });
+
+const hasContinuityNote = (rebuilt: any[]) =>
+  rebuilt.some((m: any) => m.role === "user" && JSON.stringify(m.content).includes("continues the uncompressed work"));
+
+test("non-emergency nudges carry the continuity note; emergency ones do not", async () => {
+  const h = await setup("turn-start-c");
+  await fire(h, [...bulk(), anchor(60_000)], 60_000);
+  const deferred = await fire(h, [...bulk(), anchor(150_000)], 150_000);
+  const r = await fire(h, [...bulk(), anchor(150_000), msg("u6", "user", "next task")], 150_000);
+  assert.equal(hasContinuityNote(r), true, "turn-start nudge carries the note");
+  assert.equal(hasContinuityNote(deferred), false);
+
+  const e = await fire(h, [...bulk(), anchor(175_000), msg("u7", "user", "more")], 175_000);
+  assert.ok(nudgeCount(e) >= 1, "emergency injects");
+  assert.equal(hasContinuityNote(e), false, "emergency nudge omits the note");
+});

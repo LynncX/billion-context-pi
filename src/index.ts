@@ -825,7 +825,7 @@ function wireContextTransform(pi: ExtensionAPI, runtime: AcpRuntime, standDownIf
         debug.event("nudge-deferred", { sid: ctx.sessionManager.getSessionId(), turnKey, reason: turn.nudge.reason, tokenCount });
       }
       if (!deferred && !retryCapped) {
-        rebuilt.push(nudgeMessage(turn.nudge, turn.state.blocks.filter((b) => b.active), runtime.prompts, activeNudgeSections(runtime, ctx)));
+        rebuilt.push(nudgeMessage(turn.nudge, turn.state.blocks.filter((b) => b.active), runtime.prompts, activeNudgeSections(runtime, ctx), emergency));
         const rendered = renderNudgeText(turn.nudge, runtime.prompts, activeNudgeSections(runtime, ctx));
         const top = [...turn.nudge.compressibleRanges].sort((a, b) => b.tokens - a.tokens)[0];
         const example = top ? `\n\nExample: compress({ content: [{ startId: "${top.startRef}", endId: "${top.endRef}", summary: "..." }] })` : "";
@@ -1140,9 +1140,13 @@ function collectCompressOutcomes(entries: Array<{ type: string; id: string; mess
   return out;
 }
 
-function nudgeMessage(nudge: NudgeDecision, blocks: CompressionBlock[], prompts: Prompts, sections?: NudgeSectionsConfig): AgentMessage {
+const NUDGE_CONTINUITY_NOTE =
+  "If the new task continues the uncompressed work closely, skip compressing now and fold it into a later compress together.";
+
+function nudgeMessage(nudge: NudgeDecision, blocks: CompressionBlock[], prompts: Prompts, sections?: NudgeSectionsConfig, emergency = false): AgentMessage {
   const rendered = renderNudgeText(nudge, prompts, sections);
   const lines = [rendered.text];
+  if (!emergency) lines.push(NUDGE_CONTINUITY_NOTE);
 
   if (blocks.length > 0) {
     const totalSummary = blocks.reduce((s, b) => s + Math.ceil((b.summary || "").length / 4), 0);
