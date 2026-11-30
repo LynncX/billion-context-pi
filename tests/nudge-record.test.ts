@@ -90,7 +90,7 @@ test("nudge injection persists exactly one display-only entry per user turn (iss
   const ctx = fakeCtx(() => entries, stateFile);
   const fire = () => handlers.get("context")![0]!({ type: "context", messages: [] }, ctx);
   const nudgeCount = (r: any) =>
-    (r?.messages ?? []).filter((m: any) => m.role === "user" && /Context limit reached/.test(JSON.stringify(m.content))).length;
+    (r?.messages ?? []).filter((m: any) => m.role === "user" && /Context limit reached|Context full/.test(JSON.stringify(m.content))).length;
 
   const r0 = await fire();
   assert.ok(nudgeCount(r0) >= 1, "emergency nudge fires on real overflow");

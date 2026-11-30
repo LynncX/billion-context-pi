@@ -316,7 +316,7 @@ test("emergency nudge stops re-injecting once the turn's cap is burned (issue #6
   for (let i = 1; i <= 59; i++) entries.push(roleMsg(`e${i}`, i % 2 ? "assistant" : "user", `f${i} ` + MID));
   const ctx = fakeCtx(() => entries, stateFile);
   const nudgeCount = (r: any) =>
-    (r?.messages ?? []).filter((m: any) => m.role === "user" && /Context limit reached/.test(JSON.stringify(m.content))).length;
+    (r?.messages ?? []).filter((m: any) => m.role === "user" && /Context limit reached|Context full/.test(JSON.stringify(m.content))).length;
 
   const r0 = await fire(handlers, ctx);
   assert.ok(nudgeCount(r0) >= 1, "emergency nudge fires on real overflow");
