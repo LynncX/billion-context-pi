@@ -679,5 +679,16 @@ async function handleCompress(args: CompressArgs, runtime: AcpRuntime, ctx: Exte
       lines.push("Current compressible ranges (use these refs exactly as listed):\n" + afterSnapshot);
     }
   }
+  // Deterministic stale-ref recovery: on a 0-block failure whose errors look
+  // ref-related, attach the live compressible snapshot (pre-fold view —
+  // nothing was applied) so the model retries with usable refs instead of
+  // planning an acp_status round-trip. Mirrors the #420 success-path snapshot.
+  if (blocksCreated === 0 && errors.length > 0
+    && /does not exist|cannot be anchored|unknown|stale|no longer|never resolv/i.test(errors.join(" "))) {
+    const liveSnapshot = compressibleSnapshotText(turn.nudge);
+    if (!liveSnapshot.startsWith("No compressible")) {
+      lines.push("", "The failed refs are stale or invalid. Current compressible ranges (use these refs exactly as listed):\n" + liveSnapshot);
+    }
+  }
   return lines.join("\n");
 }
