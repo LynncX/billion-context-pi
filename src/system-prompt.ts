@@ -146,7 +146,7 @@ export function buildAcpSystemPrompt(prompts: Prompts, sections?: Partial<PiProm
 }
 
 export const LEAN_NUDGE_SECTIONS: import("./surface.js").NudgeSectionsConfig = {
-  efficiencyNote: "Efficiency nudge — compress consumed content early; not an overflow warning.",
+  efficiencyNote: "nudge — compress if new task does't need the detail of the history.",
   emergencyHeader: "⚠️ Context full — compress now. Prioritize consumed tool outputs.",
   t2Guidance: "Distill tier-1 summaries into one denser tier-2 block (bN refs). Absorbed raw messages follow HOW TO COMPRESS; existing summaries follow TIER 2 rules.",
   t3Guidance: "Condense tier-2 summaries into one tier-3 block (bN refs). Absorbed raw messages follow HOW TO COMPRESS; existing summaries follow TIER 3 rules.",

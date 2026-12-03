@@ -26,11 +26,10 @@ const RangeSpec = Type.Object({
   startId: Type.String({ description: 'Message ref, e.g. "m00005" (from the acp tag), or a block id "b3".' }),
   endId: Type.String({ description: 'Inclusive end ref. Must be at or after startId.' }),
   summary: Type.String({ description: "Complete technical summary replacing all content in range. Keep only essential details (conclusions, file paths, decisions, exact values, etc.)." }),
-  topic: Type.Optional(Type.String({ description: "Short label (3-5 words) for THIS range, e.g. 'Auth System Exploration'. Omit to use top-level topic. When compressing multiple unrelated ranges, give each its own topic for better quality." })),
+  topic: Type.Optional(Type.String({ description: "Short label (3-5 words) for THIS range, e.g. 'Auth System Exploration'. When compressing multiple unrelated ranges, give each its own topic for better quality." })),
 });
 
 const CompressParams = Type.Object({
-  topic: Type.Optional(Type.String({ description: "Fallback topic for entries without their own. Omit when each content entry specifies its own topic." })),
   content: Type.Union([
     Type.Array(RangeSpec),
     // Non-strict-tool providers (vLLM openai-completions, supportsStrictTools:
@@ -39,27 +38,32 @@ const CompressParams = Type.Object({
     // "[{\"topic\":...}]" with "content.0: must be object" and the turn's
     // only compress attempt was lost. Accept the JSON-encoded form and parse
     // it in normalizeRanges below.
-    Type.String({ description: "JSON-encoded array of ranges — accepted because non-strict-tool providers sometimes stringify array arguments; parsed automatically." }),
+    Type.String({ description: "JSON-encoded array of ranges; parsed automatically." }),
   ], { description: "One or more ranges to compress, each with start/end boundaries and a summary. When compressing multiple unrelated ranges in one call, give each its own topic." }),
-  summaryMaxChars: Type.Optional(Type.Number({ description: "Override max summary length (default max: 20000 chars). Use when content is important and needs more detail — don't lose critical info just to fit the limit." })),
-  phase: Type.Optional(Type.String({ description: "New work-phase label (e.g. 'locate' -> 'modify-and-test'). Set when this compress closes out one phase and starts the next; shown in acp_status and the footer. Distinct from topic, which labels a single compressed block." })),
 });
 
-type CompressArgs = Static<typeof CompressParams>;
+type CompressArgs = Static<typeof CompressParams> & {
+  // No longer in the schema (lean surface) but still honored defensively at
+  // runtime — older prompts / lenient providers may still send them, and
+  // log-replay (state-rebuild) restores them from history.
+  topic?: string;
+  summaryMaxChars?: number;
+  phase?: string;
+};
 
 export function makeCompressTool(runtime: AcpRuntime, overrides?: ToolPromptOverrides): ToolDefinition<typeof CompressParams> {
   return applyToolPromptOverrides({
     name: "compress",
     label: "Compress",
     description:
-      "Replace older conversation ranges with detailed summaries you write. Single range: compress({ content: [{ startId, endId, summary }] }). Batch: compress({ content: [{ topic, startId, endId, summary }, ...] }) — each entry gets its own summary.",
+      "Replace inclusive history ranges with summaries. Boundaries accept message refs (mNNNNN) or block IDs (bN). Supports multiple ranges per call.",
     promptSnippet: "compress({ content: [{ startId, endId, summary }] }) or batch multiple ranges",
     promptGuidelines: [
       "Each message has an acp tag with its mNNNNN ref, token size, and type. Compress ranges by their refs.",
       "Batch multiple unrelated ranges in one call — each gets its own topic and summary.",
       "Write dense, self-contained summaries — preserve file paths, signatures, errors, and decisions verbatim.",
       "Never compress content the current step is actively using.",
-      "Entering a new work phase? Compress the consumed phase's ranges and pass phase: 'new-phase-name' in the same call.",
+      "Closing out a work phase? Compress its consumed ranges in the same call."
     ],
     parameters: CompressParams,
     async execute(toolCallId, params, signal, _onUpdate, ctx): Promise<AgentToolResult<unknown>> {
