@@ -462,6 +462,27 @@ test("acp_status refs remain usable by the next compress call", async () => {
   assert.match(result.content[0].text, /blocks: b\d+=/, result.content[0].text);
 });
 
+test("acp_status unified view mapping (lean surface) + legacy scope compat", async () => {
+  const { api } = captureApi();
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true } })(api);
+  const stateFile = tmpPath("nonexistent-pai-acp-status-view-map.session.json");
+  await rm(`${stateFile}.acp.json`, { force: true });
+  const persisted = [userMsg("e1", "This entry seeds the session for the unified acp_status view mapping test. ".repeat(130)), ...["two", "three", "four", "five", "six", "seven"].map((n, index) => userMsg(`v${index + 2}`, `filler ${n} `.repeat(400)))];
+  const ctx = { ...fakeCtx(persisted, stateFile), sessionManager: { getBranch: () => persisted, getSessionId: () => "test-session", getSessionFile: () => stateFile } };
+  const statusTool = api.tools.find((tool: { name: string }) => tool.name === "acp_status")!;
+  const compressTool = api.tools.find((tool: { name: string }) => tool.name === "compress")!;
+  const overview = await statusTool.execute("tc-view-overview", {}, undefined, undefined, ctx);
+  assert.match(overview.content[0].text, /m\d{5}/, "overview lists compressible refs");
+  const targetRef = overview.content[0].text.match(/m\d{5}/)![0];
+  await compressTool.execute("tc-view-compress", { content: [{ startId: targetRef, endId: targetRef, summary: "Compressed so the blocks view has a block to drill into." }] }, undefined, undefined, ctx);
+  const blocks = await statusTool.execute("tc-view-blocks", { view: "blocks" }, undefined, undefined, ctx);
+  assert.match(blocks.content[0].text, /b\d+/, "view:'blocks' drills into compressed blocks");
+  const legacyScope = await statusTool.execute("tc-view-legacy", { scope: "compressed" }, undefined, undefined, ctx);
+  assert.match(legacyScope.content[0].text, /b\d+/, "legacy scope:'compressed' still maps to block drilldown");
+  const ranges = await statusTool.execute("tc-view-ranges", { view: "ranges" }, undefined, undefined, ctx);
+  assert.ok(!ranges.content[0].text.includes("Current phase:"), "view:'ranges' skips overview-only extras");
+});
+
 test("omp rebuilds refs after stale live state before status compression", async () => {
   const { api, handlers } = captureApi();
   createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api);

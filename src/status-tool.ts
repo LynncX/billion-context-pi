@@ -14,26 +14,30 @@ import { resolveDelegate } from "./config.js";
 import { UNSUPPORTED_HOST_MESSAGE } from "./omp.js";
 
 const StatusParams = Type.Object({
-  scope: Type.Optional(Type.Union([Type.Literal("compressed"), Type.Literal("uncompressed")], { description: '"compressed" = drill into blocks; "uncompressed" = show visible messages/ranges. Default: overview.' })),
-  view: Type.Optional(Type.Union([Type.Literal("ranges"), Type.Literal("messages")], { description: 'For uncompressed scope: "ranges" (default) or "messages" (per-message listing).' })),
-  tool: Type.Optional(Type.String({ description: 'Filter by tool name (e.g. "bash", "read"). Only for uncompressed+messages.' })),
-  sort: Type.Optional(Type.Union([Type.Literal("size"), Type.Literal("time"), Type.Literal("tool"), Type.Literal("age")], { description: "Sort order. Default: size." })),
+  view: Type.Optional(Type.String({ enum: ["overview", "ranges", "messages", "blocks"], description: '"overview" (default): context usage + compressible ranges. "ranges"/"messages": uncompressed detail. "blocks": compressed block drilldown.' })),
   limit: Type.Optional(Type.Number({ description: "Max items to show (default: 30)." })),
 });
 
-type StatusArgs = Static<typeof StatusParams>;
+type StatusArgs = Static<typeof StatusParams> & {
+  // Legacy params, no longer in the schema (lean surface) but still honored
+  // defensively for old prompts / lenient providers.
+  scope?: "compressed" | "uncompressed";
+  tool?: string;
+  sort?: "size" | "time" | "tool" | "age";
+};
+
 
 export function makeStatusTool(runtime: AcpRuntime, overrides?: ToolPromptOverrides): ToolDefinition<typeof StatusParams> {
   return applyToolPromptOverrides({
     name: "acp_status",
     label: "ACP Status",
     description:
-      "Context status: overview, compressed blocks, or uncompressed ranges/messages. No args = overview + totals + compressible ranges. scope:'uncompressed' + view:'messages' for per-message listing. scope:'compressed' for block drilldown.",
-    promptSnippet: 'acp_status({}) or acp_status({ scope: "uncompressed", view: "messages" })',
+      "Context status. No args = overview + totals + compressible ranges. view:'ranges'/'messages' = uncompressed detail; view:'blocks' = compressed block drilldown.",
+    promptSnippet: 'acp_status({}) or acp_status({ view: "messages" })',
     promptGuidelines: [
       "Call with no args for a quick overview of context usage.",
-      "Use scope:'uncompressed' to find the largest compressible ranges.",
-      "Use scope:'compressed' to inspect existing compression blocks.",
+      "Use view:'ranges' to find the largest compressible ranges.",
+      "Use view:'blocks' to inspect existing compression blocks.",
     ],
     parameters: StatusParams,
     async execute(_toolCallId, params, _signal, _onUpdate, ctx): Promise<AgentToolResult<unknown>> {
@@ -51,6 +55,15 @@ export function makeStatusTool(runtime: AcpRuntime, overrides?: ToolPromptOverri
 }
 
 async function handleStatus(args: StatusArgs, runtime: AcpRuntime, ctx: ExtensionContext): Promise<string> {
+  // Unified lean surface: view picks the drilldown directly. Legacy
+  // scope-based calls (and lenient providers) still work via the hidden
+  // scope/sort/tool params.
+  // view arrives as a plain string from the enum schema; widen before mapping.
+  const requestedView = (args.view ?? "") as string;
+  let scope = args.scope;
+  let view: "ranges" | "messages" | undefined;
+  if (requestedView === "blocks") scope = "compressed";
+  else if (requestedView === "ranges" || requestedView === "messages") { scope = "uncompressed"; view = requestedView as "ranges" | "messages"; }
   const { state, coreMessages, entries } = await runtime.stateFor(ctx);
   // Same real request limit (window − output headroom) as the live context
   // transform, so the reported percentages match the nudge bands (issue #267).
@@ -86,8 +99,8 @@ async function handleStatus(args: StatusArgs, runtime: AcpRuntime, ctx: Extensio
   const meta = resolveSurfaceMeta(runtime.adapter, ctx?.cwd ?? process.cwd(), modelInfo?.provider, modelInfo?.id);
 
   const base = buildStatusReport(turn.state, processed, defaultCountTokens, {
-    scope: args.scope,
-    view: args.view,
+    scope,
+    view,
     tool: args.tool,
     sort: args.sort,
     limit: args.limit,
@@ -97,7 +110,7 @@ async function handleStatus(args: StatusArgs, runtime: AcpRuntime, ctx: Extensio
   // Overview mode additionally surfaces the nudge decision and compressible
   // ranges — the same info the /acp slash command shows. Drill-down modes
   // (scope: compressed/uncompressed) return the base report as-is.
-  if (args.scope) return base;
+  if (scope) return base;
 
   const nudge = turn.nudge;
   const ranges = viableRanges(nudge?.compressibleRanges ?? []);
