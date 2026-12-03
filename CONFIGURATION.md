@@ -75,7 +75,7 @@ Three levels, from least to most invasive — stop at the first one that fits:
 { "compress": { "promptPack": "lean" } }
 ```
 
-Built-ins: `default` (full surface) and `lean` (≈76% smaller — best for small models that copy tool schemas verbatim into their answers). The same key also selects a pack per-provider or per-model through the standard `compress` cascade.
+Built-ins: `default` (full surface) and `lean` (≈76% smaller, then further distilled in-adapter into a four-section rulebook — Compression / Context Integrity / Recall — best for small models that copy tool schemas verbatim into their answers). The same key also selects a pack per-provider or per-model through the standard `compress` cascade.
 
 **2. Tune individual items — tri-state, no risk gate.** `promptSections`, `nudgeSections`, and `toolPrompts` override single pieces of the surface: a **string replaces**, `null` **deletes**, omitting a key keeps the default. Inline values win over pack values:
 

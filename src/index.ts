@@ -28,7 +28,7 @@ import { carryHostSystemMessages } from "./system-passthrough.js";
 import { sanitizeToolPairing } from "./tool-pair-sanitizer.js";
 import { countThinkingChars, dropCompressReasoning } from "./reasoning-drop.js";
 import { collapseAssistantDegeneration, degenerationNotice, lastAssistantRuns, resolveDegenerationGuard } from "./degeneration.js";
-import { buildAcpSystemPrompt, ACP_DELEGATE_PROMPT, LEAN_NUDGE_SECTIONS } from "./system-prompt.js";
+import { buildAcpSystemPrompt, ACP_DELEGATE_PROMPT, LEAN_NUDGE_SECTIONS, LEAN_PROMPT_SECTIONS } from "./system-prompt.js";
 import { delegateStatusWidget } from "./fleet-widget.js";
 import { openFleetInspector } from "./fleet-inspector.js";
 import { applyStripImages } from "./strip-images.js";
@@ -932,7 +932,14 @@ function wireSystemPrompt(pi: ExtensionAPI, runtime: AcpRuntime): void {
     const cwd = ctx?.cwd ?? process.cwd();
     const requested = resolvePackName(runtime.adapter, m?.provider, m?.id);
     const activePack = resolveActivePack(runtime.adapter, cwd, m?.provider, m?.id);
-    const merged = mergeSurface(activePack, runtime.adapter);
+    // Lean pack: the distilled rulebook (LEAN_PROMPT_SECTIONS) rides the inline
+    // layer so it overrides the pack's sections; user acp.json promptSections
+    // still win over ours.
+    const adapterSurface =
+      activePack.name === "lean"
+        ? { ...runtime.adapter, promptSections: { ...LEAN_PROMPT_SECTIONS, ...runtime.adapter.promptSections } }
+        : runtime.adapter;
+    const merged = mergeSurface(activePack, adapterSurface);
     // Audit stamp (#431 forensics): record the effective pack for this
     // session; persisted into the sidecar on the next state save.
     try {
@@ -955,6 +962,8 @@ function wireSystemPrompt(pi: ExtensionAPI, runtime: AcpRuntime): void {
     }
     const delegate = resolveDelegate(runtime.adapter).enabled && !runtime.delegateStoodDown;
     const toolToggles = resolveTools(runtime.adapter);
+    // Lean pack: swap the pack's sections for the distilled rulebook; inline
+    // user overrides (runtime.adapter) still win over ours.
     const acp = buildAcpSystemPrompt(runtime.prompts, merged.promptSections, delegate, {
       decompress: toolToggles.decompress,
       search_context: toolToggles.search_context,

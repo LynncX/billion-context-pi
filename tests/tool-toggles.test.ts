@@ -62,15 +62,19 @@ test("tools toggles register the requested optional tools", async () => {
     for (const name of [...ALWAYS, ...OPTIONAL]) assert.ok(tools.includes(name), `${name} must register when toggled on`);
 });
 
-test("system prompt drops disabled tools' mentions (lean surface)", async () => {
+test("system prompt drops disabled tools' mentions (distilled lean surface)", async () => {
     const off = await boot({ modelContextLimit: 200_000 });
-    assert.ok(!off.systemPrompt.includes("decompress (block id or message ref)"), "recall line must not mention decompress when off");
-    assert.ok(!off.systemPrompt.includes("search_context locates the right block first"), "recall line must not mention search_context when off");
-    assert.ok(!off.systemPrompt.includes("Block decompression writes"), "block-decompression line must be gone when decompress is off");
-    assert.ok(!off.systemPrompt.includes("THE PHILOSOPHY OF DECOMPRESS"), "decompress philosophy section must be gone when off");
+    assert.ok(!off.systemPrompt.includes("decompress"), "prompt must not mention decompress when off");
+    assert.ok(!off.systemPrompt.includes("search_context"), "prompt must not mention search_context when off");
 
     const on = await boot({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true } });
-    assert.ok(on.systemPrompt.includes("decompress (block id or message ref)"), "recall line mentions decompress when on");
-    assert.ok(on.systemPrompt.includes("search_context locates the right block first"), "recall line mentions search_context when on");
-    assert.ok(on.systemPrompt.includes("Block decompression writes"), "block-decompression line survives when decompress is on");
+    assert.ok(on.systemPrompt.includes("Use search_context to locate unknown refs and decompress to retrieve originals."), "recall sentence survives when both tools are on");
+
+    const scOnly = await boot({ modelContextLimit: 200_000, tools: { search_context: true } });
+    assert.ok(scOnly.systemPrompt.includes("Use search_context to locate unknown refs."), "search_context-only wording when decompress is off");
+    assert.ok(!scOnly.systemPrompt.includes("decompress"), "no decompress mention when off");
+
+    const dcOnly = await boot({ modelContextLimit: 200_000, tools: { decompress: true } });
+    assert.ok(dcOnly.systemPrompt.includes("Use decompress to retrieve originals."), "decompress-only wording when search_context is off");
+    assert.ok(!dcOnly.systemPrompt.includes("search_context"), "no search_context mention when off");
 });

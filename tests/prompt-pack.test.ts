@@ -327,7 +327,7 @@ test("before_agent_start applies pack prompts per model and resets to defaults w
     const reset = beforeAgentStart({ systemPrompt: "" }, { model: { provider: "anthropic", id: "claude-x" }, cwd: dir });
     assert.ok(!reset.systemPrompt.includes("PACK PHILO RULE"), "switching to a model without the pack must drop its rules");
     assert.ok(!reset.systemPrompt.includes(defaultPhilo), "unset pack resolves to lean — philosophy stays out of the resident prompt");
-    assert.ok(reset.systemPrompt.includes("Compress consumed history with compress"), "lean acpTags compact form restored after switch-away");
+    assert.ok(reset.systemPrompt.includes("Messages carry stable ACP refs"), "distilled lean acpTags restored after switch-away");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
