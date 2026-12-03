@@ -99,6 +99,43 @@ export function normalizeRanges(args: CompressArgs): RangeEntry[] | string {
   return ranges.map((r) => ({ startId: r.startRef, endId: r.endRef, summary: r.summary, topic: r.topic }));
 }
 
+// Hard guard: the most recent REAL user message is the live task instruction —
+// compress must never fold it into a block. Enforced deterministically here
+// (rejection, not silent clamping): the model wrote its summary for the whole
+// requested range, so shrinking the range would leave the summary misaligned
+// with its coverage. Kernel-side protection of this message is tracked in
+// acp-kernel (protectedZoneRefs); this adapter-side guard holds the line for
+// every kernel version. Synthetic user-role messages (acp summaries, nudges,
+// degeneration notices) are excluded by the acp_ id prefixes.
+export function findLatestUserRef(messages: { id: string; role: string }[], state: CompressionState): { ref: string; rawId: string } | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]!;
+    if (m.role !== "user" || m.id.startsWith("acp_")) continue;
+    const ref = state.messageRefs.byRaw[m.id];
+    if (ref === undefined) continue;
+    return { ref, rawId: m.id };
+  }
+  return null;
+}
+
+function refNumber(ref: string): number | null {
+  const m = /^m(\d{5,})$/.exec(ref.trim());
+  return m ? Number(m[1]) : null;
+}
+
+// True when the range's boundary pair covers the guarded user message. Block
+// boundaries (bN) resolve through the block's effective coverage.
+export function rangeCoversLatestUser(startId: string, endId: string, latest: { ref: string; rawId: string }, state: CompressionState): boolean {
+  const target = refNumber(latest.ref);
+  if (target === null) return false;
+  const start = refNumber(startId);
+  const end = refNumber(endId);
+  if (start !== null && end !== null) return start <= target && target <= end;
+  const block = state.blocks.find((b) => b.blockId === startId.trim() || b.blockId === endId.trim());
+  if (block) return block.effectiveMessageIds.includes(latest.rawId);
+  return false;
+}
+
 // Qwen-family models in non-strict tool-call mode sometimes emit the `content`
 // array as a JSON-encoded string whose LAST entry object is missing its closing
 // `}` (tail `"]` instead of `"}]`). The kernel's lenient parser then drops that
@@ -492,6 +529,22 @@ async function handleCompress(args: CompressArgs, runtime: AcpRuntime, ctx: Exte
   const state = turn.state;
   const messages = turn.messages;
   const sid = ctx.sessionManager.getSessionId();
+  // Hard guard: reject any range whose boundaries cover the latest real user
+  // message — it is the live task instruction and must stay resident (the
+  // post-compression resident tail is: system prompt, compressed zone, latest
+  // user message). Deterministic rejection keeps the summary/coverage pair
+  // honest; the model resubmits with an adjusted end boundary.
+  const latestUser = findLatestUserRef(messages, state);
+  if (latestUser) {
+    const violators = ranges.filter((r) => rangeCoversLatestUser(r.startId, r.endId, latestUser, state));
+    if (violators.length > 0) {
+      logWarn("compress", { sid: ctx.sessionManager.getSessionId(), event: "latest-user-guard", refs: violators.map((r) => `${r.startId}..${r.endId}`), guarded: latestUser.ref });
+      throw new Error(
+        `[ACP] REJECTED — range(s) ${violators.map((r) => `${r.startId}..${r.endId}`).join(", ")} cover the latest user message (${latestUser.ref}), which must stay uncompressed: it is the live task instruction. ` +
+        `Re-submit with the end boundary at the ref BEFORE ${latestUser.ref}; split into a separate range if content after it also needs compressing (it normally does not — it is the current turn).`,
+      );
+    }
+  }
   // Issue #309: normalize at ingest — the kernel stores/renders summaries
   // verbatim, so double-escaped \uXXXX runs would persist into every future
   // prompt. Unverifiable user-quote claims are logged as evidence only.

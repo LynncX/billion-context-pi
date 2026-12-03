@@ -147,7 +147,7 @@ test("compress tool accepts JSON-encoded string content (non-strict-tool provide
   createAcpExtension({ modelContextLimit: 200_000 })(api as any);
   const stateFile = tmpPath("pai-acp-retry-str.session.json");
   await rm(`${stateFile}.acp.json`, { force: true });
-  const entries = [userMsg("e1", ZH)];
+  const entries = [userMsg("e1", ZH), userMsg("e2", "live instruction filler ".repeat(50))];
   const ctx = fakeCtx(() => entries, stateFile);
   await fire(handlers, ctx); // assigns refs
 

@@ -131,7 +131,7 @@ test("compress tool succeeds on a missing-`}` string payload (end-to-end)", asyn
   const ZH = "中".repeat(6000);
   const userMsg = (id: string, text: string) =>
     ({ type: "message", id, parentId: null, timestamp: "", message: { role: "user", content: text, timestamp: Date.now() } });
-  const entries = [userMsg("e1", ZH)];
+  const entries = [userMsg("e1", ZH), userMsg("e2", "live instruction filler ".repeat(50))];
   const ctx: any = {
     mode: "rpc",
     hasUI: false,

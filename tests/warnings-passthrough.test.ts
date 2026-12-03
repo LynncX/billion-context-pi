@@ -63,6 +63,7 @@ test("软保护区排除消息 → kernel warnings 透出到结果行", async ()
     userMsg("e2", filler("two")), userMsg("e3", filler("three")),
     userMsg("e4", filler("four")), userMsg("e5", filler("five")),
     userMsg("e6", filler("six")), userMsg("e7", filler("seven")),
+    userMsg("e8", filler("eight")), userMsg("e9", filler("nine")),
   ];
   const { compressTool, ctx } = await setup(entries);
   const res = await compressTool.execute(

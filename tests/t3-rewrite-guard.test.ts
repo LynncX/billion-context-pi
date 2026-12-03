@@ -62,7 +62,7 @@ async function setup(stateFile: string, adapter: Record<string, unknown> = {}) {
   await rm(stateFile + ".acp.json", { force: true });
   const { api, handlers } = captureApi();
   createAcpExtension({ modelContextLimit: 200_000, ...adapter } as never)(api as never);
-  const entries = Array.from({ length: 12 }, (_, i) => userMsg(i));
+  const entries = Array.from({ length: 14 }, (_, i) => userMsg(i));
   const ctx = fakeCtx(entries, stateFile);
   await handlers.get("context")![0]!({ type: "context", messages: [] }, ctx);
   const tool = api.tools.find((t) => t.name === "compress")!;

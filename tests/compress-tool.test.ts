@@ -375,7 +375,7 @@ test("compress success result lists remaining compressible ranges, then goes qui
   const { api, handlers } = captureApi();
   createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, preserveRecentMessages: 1 })(api as any);
   const BIG = "中".repeat(6000);
-  const entries = [userMsg("e1", BIG), userMsg("e2", BIG), userMsg("e3", BIG)];
+  const entries = [userMsg("e1", BIG), userMsg("e2", BIG), userMsg("e3", BIG), userMsg("e4", "live instruction filler ".repeat(50))];
   const stateFile = tmpPath("pai-acp-compress-success-ranges.session.json");
   await rm(`${stateFile}.acp.json`, { force: true });
   const ctx = fakeCtx(entries, stateFile);
@@ -529,4 +529,23 @@ test("in-place refold of a non-tail block: span clause and fingerprint reference
   assert.equal(blocks.length, 2, "refold updates in place — no third block");
   assert.equal(blocks.find((b) => b.blockId === "b1")!.summary, s1b, "b1 summary replaced by the refold");
   assert.equal(blocks.find((b) => b.blockId === "b2")!.summary, s2, "b2 summary untouched");
+});
+
+test("latest-user guard rejects ranges covering the live task instruction", async () => {
+  const { findLatestUserRef, rangeCoversLatestUser } = await import("../src/compress-tool.js");
+  const state = { messageRefs: { byRaw: { "u1": "m00001", "u2": "m00002", "acp_summary_b1": "m00003" }, byRef: {} }, blocks: [{ blockId: "b1", effectiveMessageIds: ["u1"] }] } as unknown as CompressionState;
+  const messages = [
+    { id: "u1", role: "user" },
+    { id: "acp_summary_b1", role: "user" },
+    { id: "u2", role: "user" },
+  ];
+  const latest = findLatestUserRef(messages as never, state);
+  assert.ok(latest, "guard must find a user message");
+  assert.equal(latest!.ref, "m00002", "synthetic acp_ user-role messages are skipped");
+  assert.equal(rangeCoversLatestUser("m00001", "m00002", latest!, state), true, "m-range covering the latest user is a violation");
+  assert.equal(rangeCoversLatestUser("m00001", "m00001", latest!, state), false, "range ending before the guard passes");
+  assert.equal(rangeCoversLatestUser("b1", "b1", latest!, state), false, "block not covering the guard passes");
+  const coveringBlock = { ...state.blocks[0], blockId: "b2", effectiveMessageIds: ["u1", "u2"] } as CompressionBlock;
+  const state2 = { ...state, blocks: [coveringBlock] } as unknown as CompressionState;
+  assert.equal(rangeCoversLatestUser("b2", "b2", latest!, state2), true, "block covering the latest user is a violation");
 });

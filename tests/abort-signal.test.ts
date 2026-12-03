@@ -79,7 +79,7 @@ test("compress rejects with AbortError on a pre-aborted signal and persists noth
   await assert.rejects(
     () => compressTool.execute(
       "tc1",
-      { content: [{ startId: "m00001", endId: "m00002", summary: "compressed" }] },
+      { content: [{ startId: "m00001", endId: "m00001", summary: "compressed" }] },
       ctrl.signal,
       () => {},
       ctx,
@@ -124,7 +124,7 @@ test("compress completes normally when given a live (unaborted) signal", async (
   const compressTool = api.tools.find((t: any) => t.name === "compress")!;
   const out = await compressTool.execute(
     "tc1",
-    { content: [{ startId: "m00001", endId: "m00002", summary: "compressed" }] },
+    { content: [{ startId: "m00001", endId: "m00001", summary: "compressed" }] },
     new AbortController().signal,
     () => {},
     ctx,
