@@ -71,7 +71,7 @@ function liveRawKeys(state: { messageRefs?: { byRaw?: Record<string, string> } }
 
   test("factory registers the compress tool and 9 flat commands", () => {
   const { api, handlers } = captureApi();
-  createAcpExtension()(api as any);
+  createAcpExtension({ tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
 
   assert.ok(api.tools.some((t) => t.name === "compress"), "compress tool registered");
   assert.ok(api.tools.some((t) => t.name === "acp_cache"), "acp_cache tool registered");
@@ -83,14 +83,14 @@ function liveRawKeys(state: { messageRefs?: { byRaw?: Record<string, string> } }
 
 test("session_before_compact cancels Pi's auto-compaction", () => {
   const { api, handlers } = captureApi();
-  createAcpExtension()(api as any);
+  createAcpExtension({ tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
   const result = handlers.get("session_before_compact")![0]!({}, {});
   assert.deepEqual(result, { cancel: true });
 });
 
 test("before_agent_start appends the ACP system prompt", () => {
   const { api, handlers } = captureApi();
-  createAcpExtension()(api as any);
+  createAcpExtension({ tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
   const result = handlers.get("before_agent_start")![0]!({ systemPrompt: "BASE" }, {});
   assert.ok(result.systemPrompt.startsWith("BASE"));
   assert.ok(result.systemPrompt.includes("compress"));
@@ -99,7 +99,7 @@ test("before_agent_start appends the ACP system prompt", () => {
 
 test("context handler tags every message with a ref even when length matches event.messages", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api as any);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
 
   const entries = [userMsg("e1", "first"), userMsg("e2", "second"), userMsg("e3", "third")];
   const ctx = fakeCtx(entries, tmpPath("nonexistent-pai-acp-it.session.json"));
@@ -117,7 +117,7 @@ test("context handler tags every message with a ref even when length matches eve
 
 test("context handler works under omp (oh-my-pi) where sessionManager exposes getBranch() not buildContextEntries()", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api as any);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
 
   const entries = [userMsg("e1", "first"), userMsg("e2", "second")];
   const ctx = {
@@ -140,7 +140,7 @@ test("context handler works under omp (oh-my-pi) where sessionManager exposes ge
 
 test("omp context handler keeps the current (not-yet-persisted) user message: branch lags event.messages by one", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api as any);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
   const stateFile = tmpPath("nonexistent-pai-acp-omp-lag.session.json");
   await rm(`${stateFile}.acp.json`, { force: true });
   // Simulate omp's real timing: the branch only holds the PREVIOUS turn's
@@ -177,7 +177,7 @@ test("omp context handler keeps the current (not-yet-persisted) user message: br
 
 test("omp live message keeps the same entry id once persisted (stable refs across turns)", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api as any);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
 
   // Turn 1: branch empty (brand-new session), event carries the first message.
   const turn1Messages = [{ role: "user", content: [{ type: "text", text: "hello" }], timestamp: Date.now() }];
@@ -215,7 +215,7 @@ test("omp live message keeps the same entry id once persisted (stable refs acros
 
 test("omp migrates tagged live refs to stable entry ids", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api);
   const stateFile = tmpPath("nonexistent-pai-acp-identity.session.json");
   await rm(`${stateFile}.acp.json`, { force: true });
   const texts = ["This tagged message must retain its stable persisted identity. ".repeat(130), "filler two ".repeat(400)];
@@ -232,7 +232,7 @@ test("omp migrates tagged live refs to stable entry ids", async () => {
 
 test("omp matches a persisted context suffix before assigning live refs", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api);
   const stateFile = tmpPath("nonexistent-pai-acp-suffix.session.json");
   await rm(`${stateFile}.acp.json`, { force: true });
   const texts = ["This suffix message must retain its persisted identity. ".repeat(130), "filler two ".repeat(400)];
@@ -247,7 +247,7 @@ test("omp matches a persisted context suffix before assigning live refs", async 
 
 test("omp rejects a non-contiguous persisted subsequence", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api);
   const stateFile = tmpPath("nonexistent-pai-acp-gap.session.json");
   await rm(`${stateFile}.acp.json`, { force: true });
   const persisted = [userMsg("e1", "A"), userMsg("gap", "X"), userMsg("e2", "B")];
@@ -266,7 +266,7 @@ test("omp rejects a non-contiguous persisted subsequence", async () => {
 
 test("omp resolves an ambiguous equal-length run against the persisted tail (#459)", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api);
   const stateFile = tmpPath("nonexistent-pai-acp-ambiguous-run.session.json");
   await rm(`${stateFile}.acp.json`, { force: true });
   const persisted = [userMsg("e1", "same"), userMsg("gap", "different"), userMsg("e2", "same")];
@@ -284,7 +284,7 @@ test("omp resolves an ambiguous equal-length run against the persisted tail (#45
 
 test("omp migrates a live ref after the provider context evicts its prefix", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api);
   const stateFile = tmpPath("nonexistent-pai-acp-shifted-live-ref.session.json");
   await rm(`${stateFile}.acp.json`, { force: true });
   let persisted: ReturnType<typeof userMsg>[] = [];
@@ -304,7 +304,7 @@ type PersistedEntry = { type: "message"; id: string; parentId: null; timestamp: 
 // from the sync view, which conflicts with OMP live-ref stability expectations.
 test.skip("omp does not bind a different toolCallId with identical visible text to the persisted identity", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api);
   const stateFile = tmpPath("nonexistent-pai-acp-toolcallid.session.json");
   await rm(`${stateFile}.acp.json`, { force: true });
   const toolResult = (toolCallId: string) => ({
@@ -329,7 +329,7 @@ test.skip("omp does not bind a different toolCallId with identical visible text 
 // SKIPPED (omp deprecated — see #237): same 0.0.48 ref-pruning conflict as above.
 test.skip("omp does not bind differing image content with identical visible text to the persisted identity", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api);
   const stateFile = tmpPath("nonexistent-pai-acp-image.session.json");
   await rm(`${stateFile}.acp.json`, { force: true });
   const imgMsg = (data: string) => ({
@@ -353,7 +353,7 @@ test.skip("omp does not bind differing image content with identical visible text
 
 test("omp matches emergency-truncated tool results before compression", async (t) => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api);
   const dir = await mkdtemp(join(tmpdir(), "pai-acp-omp-truncation-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const stateFile = join(dir, "session.json");
@@ -378,7 +378,7 @@ test("omp matches emergency-truncated tool results before compression", async (t
 
 test("omp does not collapse distinct multimodal user messages with identical text (images survive)", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api as unknown as ExtensionAPI);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api as unknown as ExtensionAPI);
 
   const persistedImage = { type: "image", mimeType: "image/png", data: "persisted-image-payload" };
   const liveImage = { type: "image", mimeType: "image/png", data: "live-image-payload" };
@@ -413,7 +413,7 @@ test("omp does not collapse distinct multimodal user messages with identical tex
 
 test("omp does not collapse distinct multimodal tool results with identical text (images survive)", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api as unknown as ExtensionAPI);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api as unknown as ExtensionAPI);
 
   const persistedImage = { type: "image", mimeType: "image/png", data: "persisted-image-payload" };
   const liveImage = { type: "image", mimeType: "image/png", data: "live-image-payload" };
@@ -448,7 +448,7 @@ test("omp does not collapse distinct multimodal tool results with identical text
 
 test("acp_status refs remain usable by the next compress call", async () => {
   const { api } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api);
   const stateFile = tmpPath("nonexistent-pai-acp-status-compress.session.json");
   await rm(`${stateFile}.acp.json`, { force: true });
   const originalText = "This range is reported by acp_status and must remain addressable by compress. ".repeat(130);
@@ -464,7 +464,7 @@ test("acp_status refs remain usable by the next compress call", async () => {
 
 test("omp rebuilds refs after stale live state before status compression", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api);
   const stateFile = tmpPath("nonexistent-pai-acp-stale-live.session.json");
   await rm(`${stateFile}.acp.json`, { force: true });
   const longText = "This stale live state must be rebuilt against the current persisted branch. ".repeat(130);
@@ -510,7 +510,7 @@ test("system prompt sources compression rules from acp-kernel (no hardcoded drif
 
 test("context handler persists state so a second call is idempotent on the same entries", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api as any);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
 
   const entries = [userMsg("e1", "alpha"), userMsg("e2", "beta")];
   const ctx = fakeCtx(entries, tmpPath("nonexistent-pai-acp-it2.session.json"));
@@ -526,7 +526,7 @@ test("context handler persists state so a second call is idempotent on the same 
 });
 test("omp migrates assistant tool-call refs after prefix eviction", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api);
   const stateFile = tmpPath("nonexistent-pai-acp-assistant-origin.session.json");
   await rm(`${stateFile}.acp.json`, { force: true });
   const assistant = (id: string) => ({ role: "assistant", content: [{ type: "toolCall", id, name: "read", arguments: { path: "x" } }], timestamp: Date.now() });
@@ -546,7 +546,7 @@ test("omp migrates assistant tool-call refs after prefix eviction", async () => 
 
 test("omp migrates parallel assistant tool-call child refs after prefix eviction", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api);
   const stateFile = tmpPath("nonexistent-pai-acp-parallel-origin.session.json");
   await rm(`${stateFile}.acp.json`, { force: true });
   const assistant = () => ({ role: "assistant", content: [
@@ -577,13 +577,13 @@ test("omp reloads assistant origins before migrating after prefix eviction", asy
   let persisted: ReturnType<typeof userMsg>[] = [];
   const makeCtx = () => ({ ...fakeCtx(persisted, stateFile), sessionManager: { getBranch: () => persisted, getSessionId: () => "test-session", getSessionFile: () => stateFile } });
   const first = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(first.api);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(first.api);
   await first.handlers.get("context")![0]!({ type: "context", messages: [assistant("call-a")] }, makeCtx());
   const initial = JSON.parse(await readFile(`${stateFile}.acp.json`, "utf8"));
   const ref = initial.messageRefs.byRaw[liveRawKeys(initial)[0]!];
   assert.ok(ref);
   const second = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(second.api);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(second.api);
   persisted = [{ type: "message", id: "e-assistant", parentId: null, timestamp: "", message: assistant("call-a") }];
   await second.handlers.get("context")![0]!({ type: "context", messages: [assistant("call-a")] }, makeCtx());
   const saved = JSON.parse(await readFile(`${stateFile}.acp.json`, "utf8"));
@@ -599,7 +599,7 @@ test("omp preserves stable destination when migrating a colliding live ref", asy
   let persisted: ReturnType<typeof userMsg>[] = [];
   const makeCtx = () => ({ ...fakeCtx(persisted, stateFile), sessionManager: { getBranch: () => persisted, getSessionId: () => "test-session", getSessionFile: () => stateFile } });
   const first = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(first.api);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(first.api);
   await first.handlers.get("context")![0]!({ type: "context", messages: [assistant("call-a")] }, makeCtx());
   const initial = JSON.parse(await readFile(`${stateFile}.acp.json`, "utf8"));
   const liveRef = initial.messageRefs.byRaw[liveRawKeys(initial)[0]!];
@@ -610,7 +610,7 @@ test("omp preserves stable destination when migrating a colliding live ref", asy
   const { writeFile } = await import("node:fs/promises");
   await writeFile(`${stateFile}.acp.json`, JSON.stringify(initial), "utf8");
   const second = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(second.api);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(second.api);
   persisted = [{ type: "message", id: "e-assistant", parentId: null, timestamp: "", message: assistant("call-a") }];
   await second.handlers.get("context")![0]!({ type: "context", messages: [assistant("call-a")] }, makeCtx());
   const saved = JSON.parse(await readFile(`${stateFile}.acp.json`, "utf8"));
@@ -624,7 +624,7 @@ test("omp preserves stable destination when migrating a colliding live ref", asy
 // from the sync view, so a live-only ref no longer survives an empty render.
 test.skip("empty live context preserves refs created for an unpersisted message", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api);
   const stateFile = tmpPath("nonexistent-pai-acp-empty-live.session.json");
   await rm(`${stateFile}.acp.json`, { force: true });
   const ctx = fakeCtx([], stateFile);
@@ -637,7 +637,7 @@ test.skip("empty live context preserves refs created for an unpersisted message"
 });
 test("omp keeps compression blocks active when provider context has an extra prefix", async (t) => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api as unknown as ExtensionAPI);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api as unknown as ExtensionAPI);
   const dir = await mkdtemp(join(tmpdir(), "pai-acp-omp-provider-prefix-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const stateFile = join(dir, "session.json");
@@ -688,7 +688,7 @@ test("omp keeps compression blocks active when provider context has an extra pre
 
 test("omp keeps compression active when persisted and provider tails diverge", async (t) => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api as unknown as ExtensionAPI);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api as unknown as ExtensionAPI);
   const dir = await mkdtemp(join(tmpdir(), "pai-acp-omp-branch-divergence-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const stateFile = join(dir, "session.json");
@@ -775,7 +775,7 @@ test("modelContextLimit changes in .pi/acp.json are picked up on the next contex
 
   try {
     const { api, handlers } = captureApi();
-    createAcpExtension()(api as any);
+    createAcpExtension({ tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
 
     function ctxWithCwd() {
       return { ...fakeCtx([], join(tmp, "state.json")), cwd: tmp };
@@ -840,7 +840,7 @@ test("headless (hasUI=false) context handler awaits the update check so an exiti
   try {
     const npm = pendingNpm();
     const { api, handlers } = captureApi();
-    createAcpExtension({ modelContextLimit: 200_000 })(api as any);
+    createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
     const stateFile = tmpPath("nonexistent-pai-acp-headless-update.session.json");
     await rm(`${stateFile}.acp.json`, { force: true });
     const ctx = fakeCtx([userMsg("e1", "hi")], stateFile);
@@ -878,7 +878,7 @@ test("TUI (hasUI=true) context handler resolves without waiting for the update c
   try {
     const npm = pendingNpm();
     const { api, handlers } = captureApi();
-    createAcpExtension({ modelContextLimit: 200_000 })(api as any);
+    createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
     const stateFile = tmpPath("nonexistent-pai-acp-tui-update.session.json");
     await rm(`${stateFile}.acp.json`, { force: true });
     const ctx = { ...fakeCtx([userMsg("e1", "hi")], stateFile), hasUI: true };

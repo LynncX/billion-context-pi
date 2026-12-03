@@ -59,7 +59,7 @@ function fakeCtxFullTree(allEntries: any[], activeEntries: any[], stateFile: str
 // handles + ctx so each test can drive the decompress tool.
 async function setupWithCompressedBlock() {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api as any);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
 
   const stateFile = tmpPath("pai-acp-decompress-tool-it.session.json");
   await cleanState(stateFile);
@@ -174,7 +174,7 @@ test("decompress keeps the block active after a file-mode call", async () => {
 
 test("decompress restores a block's original text via getEntry fallback after tree navigation (undo)", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api as any);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
   const stateFile = tmpPath("pai-acp-decompress-fallback-undo.session.json");
   await cleanState(stateFile);
   const longText = "This is a detailed message that needs to be compressed. ".repeat(130);
@@ -211,7 +211,7 @@ test("decompress restores a block's original text via getEntry fallback after tr
 
 test("decompress keeps the degraded message when the ref is gone from both branch and full tree", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api as any);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
   const stateFile = tmpPath("pai-acp-decompress-fallback-gone.session.json");
   await cleanState(stateFile);
   const longText = "This is a detailed message that needs to be compressed. ".repeat(130);
@@ -240,7 +240,7 @@ test("decompress keeps the degraded message when the ref is gone from both branc
 
 test("decompress restores multi tool-call assistant messages (refs carry # suffix) after undo", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api as any);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
   const stateFile = tmpPath("pai-acp-decompress-fallback-tools.session.json");
   await cleanState(stateFile);
   const filler = (n: string) => `filler ${n} `.repeat(400);
@@ -286,7 +286,7 @@ test("decompress restores multi tool-call assistant messages (refs carry # suffi
 
 test("decompress survives repeated compress → navigate → decompress cycles (state not lost)", async () => {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api as any);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
   const stateFile = tmpPath("pai-acp-decompress-fallback-cycles.session.json");
   await cleanState(stateFile);
   const longText = "This is a detailed message that needs to be compressed. ".repeat(130);

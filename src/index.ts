@@ -10,7 +10,7 @@ import { Box, Text, type KeyId } from "@earendil-works/pi-tui";
 import { readFileSync } from "node:fs";
 import type { CoreMessage, NudgeDecision, CompressionBlock, Prompts } from "acp-kernel";
 import { renderNudgeText, resolvePrompts, defaultPrompts, viableRanges } from "acp-kernel";
-import { type AdapterConfig, resolveDelegate, resolveHostSession, DEFAULT_DELEGATE_POLICY } from "./config.js";
+import { type AdapterConfig, resolveDelegate, resolveHostSession, resolveTools, DEFAULT_DELEGATE_POLICY } from "./config.js";
 import { createRuntime, isPiHost, retryBreakerKey, type AcpRuntime } from "./runtime.js";
 import { makeCompressTool, isCompressSuccessText, isCompressNoopText } from "./compress-tool.js";
 import { makeDecompressTool } from "./decompress-tool.js";
@@ -126,11 +126,12 @@ export function createAcpExtension(adapter: AdapterConfig = {}): ExtensionFactor
     wireOverflowSelfHeal(pi, runtime);
     wireThrottleRetry(pi, runtime);
     const toolSurface = readToolSurfaceWithPacks(process.cwd());
+    const toolToggles = resolveTools(runtime.adapter);
     pi.registerTool(makeCompressTool(runtime, toolSurface.compress));
-    pi.registerTool(makeDecompressTool(runtime, toolSurface.decompress));
-    pi.registerTool(makeSearchTool(runtime, toolSurface.search_context));
     pi.registerTool(makeStatusTool(runtime, toolSurface.acp_status));
-    pi.registerTool(makeCacheTool(runtime, toolSurface.acp_cache));
+    if (toolToggles.decompress) pi.registerTool(makeDecompressTool(runtime, toolSurface.decompress));
+    if (toolToggles.search_context) pi.registerTool(makeSearchTool(runtime, toolSurface.search_context));
+    if (toolToggles.acp_cache) pi.registerTool(makeCacheTool(runtime, toolSurface.acp_cache));
     for (const { name, options } of makeCommands(runtime, pi)) {
       pi.registerCommand(name, options);
     }
@@ -953,7 +954,11 @@ function wireSystemPrompt(pi: ExtensionAPI, runtime: AcpRuntime): void {
       runtime.setPrompts(defaultPrompts);
     }
     const delegate = resolveDelegate(runtime.adapter).enabled && !runtime.delegateStoodDown;
-    const acp = buildAcpSystemPrompt(runtime.prompts, merged.promptSections, delegate);
+    const toolToggles = resolveTools(runtime.adapter);
+    const acp = buildAcpSystemPrompt(runtime.prompts, merged.promptSections, delegate, {
+      decompress: toolToggles.decompress,
+      search_context: toolToggles.search_context,
+    });
     const delegateText = merged.delegatePrompt !== undefined ? merged.delegatePrompt : ACP_DELEGATE_PROMPT;
     const prompt = delegate && delegateText !== null ? `${acp}\n${delegateText}` : acp;
     return { systemPrompt: formatSystemPromptForEvent(event.systemPrompt, prompt) };

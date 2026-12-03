@@ -51,7 +51,7 @@ function fakeCtx(entries: any[], stateFile: string, notifies: string[] = []) {
 
 async function setup(entries: any[], stateFile: string, notifies: string[] = []) {
   const { api, handlers } = captureApi();
-  createAcpExtension({ modelContextLimit: 200_000 })(api as any);
+  createAcpExtension({ modelContextLimit: 200_000, tools: { decompress: true, search_context: true, acp_cache: true }, tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
   await rm(`${stateFile}.acp.json`, { force: true });
   const ctx = fakeCtx(entries, stateFile, notifies);
   await handlers.get("context")![0]!({ type: "context", messages: [] }, ctx);

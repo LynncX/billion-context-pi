@@ -79,7 +79,7 @@ describe("isBiliProxyBaseUrl (#296)", () => {
 describe("proxied baseUrl stand-down (#296)", () => {
   test("detects at session_start, stands down, warns once via UI", async () => {
     const { api, handlers } = captureApi();
-    createAcpExtension()(api as any);
+    createAcpExtension({ tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
     const notes: Array<{ msg: string; type?: string }> = [];
     const ctx = piCtx((msg, type) => notes.push({ msg, type }), PROXIED_BASE_URL);
 
@@ -102,7 +102,7 @@ describe("proxied baseUrl stand-down (#296)", () => {
 
   test("all four ACP tools report the stand-down reason", async () => {
     const { api, handlers } = captureApi();
-    createAcpExtension()(api as any);
+    createAcpExtension({ tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
     const ctx = piCtx(() => {}, PROXIED_BASE_URL);
     await startSession(handlers, ctx);
 
@@ -116,7 +116,7 @@ describe("proxied baseUrl stand-down (#296)", () => {
 
   test("warns only once across repeated session_start events", async () => {
     const { api, handlers } = captureApi();
-    createAcpExtension()(api as any);
+    createAcpExtension({ tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
     const notes: string[] = [];
     const ctx = piCtx((msg) => notes.push(msg), PROXIED_BASE_URL);
 
@@ -129,7 +129,7 @@ describe("proxied baseUrl stand-down (#296)", () => {
 
   test("prints the warning to stderr when there is no UI (headless one-shot)", async () => {
     const { api, handlers } = captureApi();
-    createAcpExtension()(api as any);
+    createAcpExtension({ tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
     const ctx = piCtx(() => {}, PROXIED_BASE_URL, false);
 
     const orig = console.error;
@@ -149,7 +149,7 @@ describe("proxied baseUrl stand-down (#296)", () => {
 
   test("stays active when baseUrl is a plain LLM endpoint", async () => {
     const { api, handlers } = captureApi();
-    createAcpExtension()(api as any);
+    createAcpExtension({ tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
     const notes: string[] = [];
     const ctx = piCtx((msg) => notes.push(msg), "https://api.openai.com/v1");
 
@@ -164,7 +164,7 @@ describe("proxied baseUrl stand-down (#296)", () => {
 
   test("falls back to the context event when session_start did not fire", async () => {
     const { api, handlers } = captureApi();
-    createAcpExtension()(api as any);
+    createAcpExtension({ tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
     const notes: string[] = [];
     const ctx = piCtx((msg) => notes.push(msg), PROXIED_BASE_URL);
 
@@ -188,7 +188,7 @@ describe("native-mode stand-down (#461)", () => {
     process.env.BILLION_CONTEXT_NATIVE = "pi";
     try {
       const { api, handlers } = captureApi();
-      createAcpExtension()(api as any);
+      createAcpExtension({ tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
       const notes: Array<{ msg: string; type?: string }> = [];
       // Native mode rewrites traffic at the fetch layer — the configured baseUrl stays clean.
       const ctx = piCtx((msg, type) => notes.push({ msg, type }), "https://api.openai.com/v1");
@@ -221,7 +221,7 @@ describe("native-mode stand-down (#461)", () => {
     delete process.env.BILLION_CONTEXT_PROXY;
     delete process.env.BILLION_CONTEXT_NATIVE;
     const { api, handlers } = captureApi();
-    createAcpExtension()(api as any);
+    createAcpExtension({ tools: { decompress: true, search_context: true, acp_cache: true } })(api as any);
     // An async bootstrap (launcher/native) writes the env var AFTER the extension
     // factory ran — the one-shot factory read missed it; the lazy guard must catch it.
     process.env.BILLION_CONTEXT_PROXY = "1";

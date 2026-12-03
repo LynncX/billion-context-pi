@@ -138,6 +138,7 @@ All keys below are currently **ACTIVE**.
 | `degenerationGuard` | boolean \| object | `true` | 🟢 ACTIVE | Collapse degenerate single-codepoint runs (e.g. 4655×「【」) in assistant text/thinking of the outgoing view and inject a one-shot recovery notice — breaks the abort loop where pi replays degenerated thinking back to the provider on every request (#351). |
 | `hostSession` | boolean \| object | `false` | 🟢 ACTIVE | Turn-boundary policy for multi-session hosts: count injected `custom_message` entries as turn starts. Off by default (pi-native behavior). |
 | `rules` | boolean | `false` | 🟢 ACTIVE | Register the opt-in `acp_rule` record tool: short, principle-level reminders hard-protected from compression. Off by default. |
+| `tools` | object | all off | 🟢 ACTIVE | Per-tool registration toggles for the low-frequency tools: `tools.decompress`, `tools.search_context`, `tools.acp_cache` — each default `false` (opt-in) to save system-prompt tokens. `compress` and `acp_status` always register. The `/acp-cache` slash command works regardless of `tools.acp_cache`. |
 
 **Delegate keys**
 

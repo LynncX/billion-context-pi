@@ -228,6 +228,15 @@ export interface RepetitionGuardConfig {
  * Adapter configuration. Maps onto acp-kernel's `Config` plus Pi-specific knobs
  *  (live model context window, protected tools, state persistence).
  */
+/** Per-tool registration toggles. Default: all off (opt-in) — the tools'
+ *  schema costs system-prompt tokens and the model rarely calls them. Turn
+ *  any on with `"tools": { "decompress": true, ... }` in acp.json.
+ *  compress and acp_status always register (they are the core loop). */
+export interface ToolsConfig {
+  decompress?: boolean;
+  search_context?: boolean;
+  acp_cache?: boolean;
+}
 export interface AdapterConfig {
   /** Master switch. Default: true. Set `enabled: false` in acp.json (or
    *  programmatically) to turn the whole adapter off — no tools, no system
@@ -304,6 +313,14 @@ export interface AdapterConfig {
    *  object. Default: disabled (opt-in) — set `"delegate": true` or
    *  `{ "delegate": { "enabled": true } }` to register the tools. */
   delegate?: boolean | DelegateConfig;
+
+  /** Per-tool registration toggles for the low-frequency tools (decompress,
+   *  search_context, acp_cache). Default: all off (opt-in) — each schema
+   *  costs system-prompt tokens and these are rarely called by the model;
+   *  acp_cache has the /acp-cache slash command for human use. Turn any on
+   *  with `"tools": { "decompress": true }` in acp.json. compress and
+   *  acp_status always register. */
+  tools?: ToolsConfig;
   /** Compression tuning. */
   compress?: CompressConfig;
   /** Provider token-throttle (Bedrock "Too many tokens, please wait before
@@ -377,6 +394,17 @@ export interface AdapterConfig {
 
 export const DEFAULT_TOOL_BASH_TIMEOUT = 60;
 export const DEFAULT_TOOL_OUTPUT_MAX_BYTES = 50_000;
+
+/** Resolve per-tool toggles. Default: all off (opt-in) — see ToolsConfig. */
+export function resolveTools(adapter: AdapterConfig): Required<ToolsConfig> {
+  const t = adapter.tools;
+  const cfg: ToolsConfig = typeof t === "object" && t !== null ? t : {};
+  return {
+    decompress: cfg.decompress === true,
+    search_context: cfg.search_context === true,
+    acp_cache: cfg.acp_cache === true,
+  };
+}
 
 /** Resolve delegate config from the adapter, handling the boolean shorthand
  *  and the legacy flat `displayUsage` alias. Precedence: env > acp.json >

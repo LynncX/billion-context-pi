@@ -87,8 +87,37 @@ export function sanitizePromptSections(raw: unknown): Partial<PiPromptSections> 
 }
 
 const DELEGATE_COMPRESS_HINT = "- A sub-agent or delegated task has returned a large result that you have already extracted the key facts from.\n";
+export interface ToolAvailability {
+  decompress: boolean;
+  search_context: boolean;
+}
 
-export function buildAcpSystemPrompt(prompts: Prompts, sections?: Partial<PiPromptSections>, includeDelegateHint = true): string {
+const DECOMPRESS_TOOL_LINE = /^- decompress — .*\n/m;
+const SEARCH_TOOL_LINE = /^- search_context — .*\n/m;
+const DECOMPRESS_VERIFY_SENTENCE = " Summaries may contain errors or simplifications. Use decompress to verify critical details before acting on them.";
+const DECOMPRESS_VERIFY_KEEP = " Summaries may contain errors or simplifications — verify critical details via acp_status ranges before acting on them.";
+
+function stripUnavailableToolLines(value: string, tools: ToolAvailability): string {
+  let out = value;
+  if (!tools.decompress) out = out.replace(DECOMPRESS_TOOL_LINE, "");
+  if (!tools.search_context) out = out.replace(SEARCH_TOOL_LINE, "");
+  if (!tools.decompress) {
+    out = out.replace(DECOMPRESS_VERIFY_SENTENCE, DECOMPRESS_VERIFY_KEEP);
+    out = out.replace(/^THE PHILOSOPHY OF DECOMPRESS[\s\S]*?(?=\n[A-Z][A-Z ]+\n|$)/m, "");
+    // lean-pack surface (kernel): mentions embedded in acpTags/summariesInContext
+    out = out.replace(/^Block decompression writes .*\n/m, "");
+    out = out.replace("decompress (block id or message ref); ", "");
+    out = out.replace("decompress to verify before acting", "acp_status to verify before acting");
+    out = out.replace(" for decompress.", " for later reference.");
+  }
+  if (!tools.search_context) out = out.replace("search_context locates the right block first; ", "");
+  if (!tools.decompress && !tools.search_context) {
+    out = out.replace("acp_status/decompress/search_context call", "acp_status call");
+  }
+  return out;
+}
+
+export function buildAcpSystemPrompt(prompts: Prompts, sections?: Partial<PiPromptSections>, includeDelegateHint = true, tools: ToolAvailability = { decompress: true, search_context: true }): string {
   const ruleSlots: Record<string, string> = {
     philosophy: prompts.compressPhilosophy,
     howToCompress: prompts.howToCompressRules,
@@ -97,10 +126,16 @@ export function buildAcpSystemPrompt(prompts: Prompts, sections?: Partial<PiProm
   };
   const filled = SECTIONS.map(([key, text]) => {
     const value = text || (ruleSlots[key] ?? text);
-    return [key, includeDelegateHint ? value : value.replace(DELEGATE_COMPRESS_HINT, "")] as const;
+    const trimmed = includeDelegateHint ? value : value.replace(DELEGATE_COMPRESS_HINT, "");
+    return [key, trimmed] as const;
   });
   const sanitized = sanitizePromptSections(sections);
-  return "\nACP context management\n\n" + applySectionOverrides(filled, sanitized as Record<string, SectionOverride>).join("\n\n") + "\n";
+  // Tool-availability stripping runs AFTER section overrides: a pack (e.g.
+  // lean) rewrites whole sections and would otherwise re-introduce mentions.
+  const overridden = applySectionOverrides(filled, sanitized as Record<string, SectionOverride>).map(
+    (text) => stripUnavailableToolLines(text, tools),
+  );
+  return "\nACP context management\n\n" + overridden.join("\n\n") + "\n";
 }
 
 export const LEAN_NUDGE_SECTIONS: import("./surface.js").NudgeSectionsConfig = {

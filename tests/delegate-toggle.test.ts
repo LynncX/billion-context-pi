@@ -18,7 +18,7 @@ const ACP_TOOLS = ["compress", "decompress", "search_context", "acp_status"];
 const DELEGATE_PROMPT_MARKER = "ACP_DELEGATE NOTIFICATIONS";
 const ACP_PROMPT_MARKER = "ACP context management";
 
-const ADAPTER = { modelContextLimit: 200_000, autoUpdate: false };
+const ADAPTER = { modelContextLimit: 200_000, autoUpdate: false, tools: { decompress: true, search_context: true, acp_cache: true } };
 
 function captureApi() {
     const handlers = new Map<string, ((event: any, ctx: any) => any)[]>();

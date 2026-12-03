@@ -569,7 +569,7 @@ async function handleCompress(args: CompressArgs, runtime: AcpRuntime, ctx: Exte
     throw new Error(
       `Range ${rewriteSpans.join(", ")} only re-condenses terminal tier-3 block(s) — T3 is the highest tier, so rewriting it reclaims nothing and can repeat forever (dog/billion-context-pi#3). Nothing was compressed. ` +
         (hint ? `${hint} ` : "") +
-        `Use search_context or decompress to retrieve details, or pick a range containing uncompressed messages (acp_status lists compressible ranges).`,
+        `If the decompress/search_context tools are registered, use them to retrieve details; otherwise pick a range containing uncompressed messages (acp_status lists compressible ranges).`,
     );
   }
   await runtime.save(applied.state, ctx);
