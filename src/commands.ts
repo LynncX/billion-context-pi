@@ -15,6 +15,7 @@ import { openFleetInspector } from "./fleet-inspector.js";
 import { resolveDelegate } from "./config.js";
 import { ensureSubagentAcpTools } from "./setup-subagent-tools.js";
 import { cacheReportText } from "./cache-tool.js";
+import { reviewToggle } from "./review.js";
 
 declare const CURRENT_VERSION: string;
 
@@ -82,6 +83,18 @@ export function makeCommands(runtime: AcpRuntime, pi?: ExtensionAPI): Array<{ na
     ctx.ui.notify(text);
   };
   return [
+    {
+      name: "billion-context-review",
+      options: {
+        description:
+          "Toggle compress review: each compress call opens an editable confirm page in the browser (answer-show) before the session is modified. Args: on | off (empty = toggle).",
+        handler: async (args, ctx) => {
+          const on = reviewToggle(args, runtime.adapter?.review);
+          const text = on ? "ACP compress review ON — compress calls open a confirm tab before applying." : "ACP compress review OFF — compress calls apply immediately.";
+          ctx.ui.notify(text);
+        },
+      },
+    },
     {
       name: "acp",
       options: {

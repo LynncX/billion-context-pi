@@ -4,6 +4,7 @@ import type { DegenerationGuardConfig } from "./degeneration.js";
 import type { ThrottleRetryConfig } from "./throttle-retry.js";
 import type { PiPromptSections } from "./system-prompt.js";
 import type { NudgeSectionsConfig, ToolPromptsConfig } from "./surface.js";
+import type { ReviewConfig } from "./review.js";
 import { logWarn } from "./log.js";
 
 /** Default TUI shortcut for the acp_delegate fleet inspector. Moved off
@@ -390,6 +391,11 @@ export interface AdapterConfig {
    *  injected when the delegate tool is enabled. */
   delegatePrompt?: string | null;
   coreOverrides?: Partial<Config>;
+  /** Interactive compress review: before a compress call modifies the
+   *  session, open an editable confirm page in the shared browser window
+   *  (answer-show); the call proceeds only on Confirm. Toggle per-session
+   *  via /billion-context-review. */
+  review?: ReviewConfig;
 }
 
 export const DEFAULT_TOOL_BASH_TIMEOUT = 60;

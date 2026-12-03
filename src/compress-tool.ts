@@ -14,6 +14,7 @@ import { resolveHostSession } from "./config.js";
 import { defaultCountTokens, parseCompressArgs, viableRanges, formatRanges, type CompressionBlock, type CompressionState, type CompressParseDiagnostics, type NudgeDecision } from "acp-kernel";
 import { countUnicodeEscapes, findUnverifiableUserQuote, sanitizeSummary } from "./summary-sanitize.js";
 import { assertNotAborted } from "./abort.js";
+import { reviewEnabled, runCompressReview } from "./review.js";
 import { getSystemPromptText } from "./compat.js";
 import { UNSUPPORTED_HOST_MESSAGE } from "./omp.js";
 import { setFooterPhase } from "./footer-status.js";
@@ -504,7 +505,7 @@ async function handleCompress(args: CompressArgs, runtime: AcpRuntime, ctx: Exte
   // returned string would land as isError:false — neutral, so it neither
   // counts toward the cap nor lifts it.
   if (typeof maybeRanges === "string") throw new Error(maybeRanges);
-  const ranges = maybeRanges;
+  let ranges = maybeRanges;
   if (ranges.length === 0) return "No ranges provided.";
   const { state: initialState, coreMessages, entries } = await runtime.stateFor(ctx);
   assertNotAborted(signal);
@@ -544,6 +545,19 @@ async function handleCompress(args: CompressArgs, runtime: AcpRuntime, ctx: Exte
         `Re-submit with the end boundary at the ref BEFORE ${latestUser.ref}; split into a separate range if content after it also needs compressing (it normally does not — it is the current turn).`,
       );
     }
+  }
+  // Interactive review gate: with /billion-context-review ON (or
+  // acp.json review.enabled), the proposed ranges+summaries are shown in the
+  // shared browser window for edit+confirm BEFORE any session mutation.
+  // Confirm applies the (possibly edited) summaries; Reject throws so the
+  // model re-plans; timeout proceeds unedited.
+  if (reviewEnabled(runtime.adapter?.review)) {
+    const reviewed = await runCompressReview(ranges, { config: runtime.adapter?.review, sid, signal });
+    if (reviewed.action === "rejected") {
+      logWarn("compress", { sid, event: "review-rejected", ranges: ranges.length });
+      throw new Error("[ACP] compress REJECTED by the user in the review UI — nothing was compressed. Do not retry identical ranges; wait for the user's guidance.");
+    }
+    ranges = reviewed.ranges;
   }
   // Issue #309: normalize at ingest — the kernel stores/renders summaries
   // verbatim, so double-escaped \uXXXX runs would persist into every future
